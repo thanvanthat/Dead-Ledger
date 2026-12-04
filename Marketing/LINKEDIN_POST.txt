@@ -1,0 +1,23 @@
+I've been building a game, and it finally has a trailer.
+
+It's called Dead Ledger. It's a noir detective game made in Unreal Engine 5, set in a made-up port city called Saltreach. Someone is killing people and leaving a coded card next to each body. You play the detective, and you only get to arrest one person. Pick wrong and that's it, case over.
+
+I wanted it to be a game where you solve things by paying attention, not by shooting your way through. So most of your time goes into looking around crime scenes, talking to people, decoding the cards and figuring out who's lying. You can walk, take a cab or drive your own old sedan around the city.
+
+Some things I'm a bit proud of:
+
+The city. It has ten districts, and I didn't want to place every building by hand, so I wrote Python scripts that lay out the streets and fill them in. It ended up with 770 street lamps, which I did not plan for.
+
+The traffic. This one took way longer than I expected. When I went through my own trailer frame by frame, I noticed a car turning a corner and going straight through a lamppost. Once I saw it I couldn't unsee it. I rewrote how the cars turn so they steer like an actual car would, slow down for corners, and stay on the road. I also added a test that checks every part of the car stays on the road through each kind of turn, so it can't quietly break again.
+
+The music. I wrote the score in code, and it gets more tense as things get dangerous.
+
+I used Claude as a coding partner along the way, mostly for C++ and for tracking down bugs when I was stuck. The design, the story and the world are mine.
+
+Everything in it is fictional, and the violence happens off-screen.
+
+It's still a work in progress, so if you're into games, Unreal or detective stories, I'd really like to hear what you think.
+
+(Car model: "1930s vintage car" by NimZeWarhog on Fab, CC BY. Animations by Quaternius, CC0.)
+
+#GameDev #UnrealEngine #IndieGame #GameDesign #Noir

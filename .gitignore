@@ -1,0 +1,40 @@
+# Unreal build output and caches (rebuilt on your machine)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+__pycache__/
+
+# The packaged game (build it with Tools or the editor)
+Game/
+
+# Epic content: licensed for Unreal Engine projects, not for a public repository.
+# Get it free from Epic; see "Content not in this repository" in README.md.
+Content/Characters/Mannequins/
+Content/Characters/UEFN_Mannequin/
+Content/Characters/UE5_Mannequins/
+Content/MetaHumans/
+Content/Weapons/Pistol/
+Content/Weapons/Rifle/
+
+# Downloads that came without a licence: kept out until their licences are checked.
+SourceArt/Poses/
+SourceArt/M1911Textures/
+SourceArt/EssentialAmbience/
+Content/Characters/Poses/
+Content/Weapons/M1911/M1911_low_*
+Audio/AMB_Club.wav
+Audio/AMB_Harbour.wav
+Audio/AMB_Warehouse.wav
+Audio/AMB_Water.wav
+Content/Audio/AMB_Club.uasset
+Content/Audio/AMB_Harbour.uasset
+Content/Audio/AMB_Warehouse.uasset
+Content/Audio/AMB_Water.uasset
+Build/Windows/FileOpenOrder/
