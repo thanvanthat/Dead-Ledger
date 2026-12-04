@@ -11,7 +11,7 @@
 
 using namespace DLUI;
 
-static void UiSound(const UObject* Context, const TCHAR* Name)
+static void SatchelSound(const UObject* Context, const TCHAR* Name)
 {
 	if (UDLAudio* Audio = UDLAudio::Get(Context)) Audio->Ui(Name);
 }
@@ -173,7 +173,7 @@ void ADLHUD::SatchelAccept(ADLGameMode* GM)
 	{
 		bDecoding = true;
 		Shift = 0;
-		UiSound(this, TEXT("UI_Accept"));
+		SatchelSound(this, TEXT("UI_Accept"));
 		return;
 	}
 	if (T.Section != 1) return;
@@ -186,7 +186,7 @@ void ADLHUD::SatchelAccept(ADLGameMode* GM)
 		Board = NAME_None;
 		return;
 	}
-	UiSound(this, TEXT("UI_Move"));
+	SatchelSound(this, TEXT("UI_Move"));
 }
 
 void ADLHUD::SatchelMove(int32 DX, int32 DY, ADLGameMode* GM)
@@ -195,7 +195,7 @@ void ADLHUD::SatchelMove(int32 DX, int32 DY, ADLGameMode* GM)
 	{
 		if (DX == 0 || !Tiles.IsValidIndex(Top().Focus)) return;
 		Shift = (Shift + DX + 26) % 26;
-		UiSound(this, TEXT("UI_Type"));
+		SatchelSound(this, TEXT("UI_Type"));
 		if (GM->SolveCipher(Tiles[Top().Focus].Id, Shift)) { bDecoding = false; SatchelNote.Reset(); }
 		return;
 	}
@@ -214,7 +214,7 @@ void ADLHUD::SatchelMove(int32 DX, int32 DY, ADLGameMode* GM)
 	if (Best == INDEX_NONE) return;
 	Top().Focus = Best;
 	SatchelNote.Reset();
-	UiSound(this, TEXT("UI_Move"));
+	SatchelSound(this, TEXT("UI_Move"));
 }
 
 bool ADLHUD::SatchelBack()
@@ -222,7 +222,7 @@ bool ADLHUD::SatchelBack()
 	if (!bDecoding && Board.IsNone()) return false;
 	bDecoding = false;
 	Board = NAME_None;
-	UiSound(this, TEXT("UI_Back"));
+	SatchelSound(this, TEXT("UI_Back"));
 	return true;
 }
 
@@ -239,7 +239,7 @@ void ADLHUD::DrawWheel(ADLGameMode* GM)
 	{
 		bWheel = bHeld;
 		UGameplayStatics::SetGlobalTimeDilation(this, bHeld ? 0.12f : 1.f);
-		if (bHeld) { WheelPick = INDEX_NONE; WheelAim = FVector2D::ZeroVector; UiSound(this, TEXT("UI_Move")); }
+		if (bHeld) { WheelPick = INDEX_NONE; WheelAim = FVector2D::ZeroVector; SatchelSound(this, TEXT("UI_Move")); }
 		else if (Choices.IsValidIndex(WheelPick) && GM->IsPlaying() && !IsMenuOpen()) GM->UseItem(Choices[WheelPick]->Id);
 	}
 	if (!bWheel) return;
@@ -253,7 +253,7 @@ void ADLHUD::DrawWheel(ADLGameMode* GM)
 	{
 		const float A = FMath::Fmod(FMath::Atan2(WheelAim.Y, WheelAim.X) + HALF_PI + 4.f * PI, 2.f * PI);
 		const int32 Pick = FMath::RoundToInt(A / (2.f * PI) * N) % N;
-		if (Pick != WheelPick) UiSound(this, TEXT("UI_Move"));
+		if (Pick != WheelPick) SatchelSound(this, TEXT("UI_Move"));
 		WheelPick = Pick;
 	}
 

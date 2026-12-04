@@ -32,6 +32,9 @@ repository and has to be added before the game runs:
 2. Double-click **`Open DeadLedger.bat`**. If asked to rebuild modules, click **Yes**.
 3. The editor opens on `Content/Maps/PierDistrict`. Press **Play**.
 
+Unity builds are off (`bUseUnity = false` in `DeadLedger.Build.cs`): several files share helper names that clash
+when merged into one.
+
 Open the project with **`Open DeadLedger.bat`**. Double-clicking `DeadLedger.uproject` goes
 through the Epic Launcher's version picker, which doesn't know about the UE 5.8 install on the
 Desktop and offers 5.6 instead. Never pick 5.6: the project won't build with it.
@@ -216,7 +219,9 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   squats, dives and leans on its springs, the headlamps light the street and the tail lamps brighten on the brake. The
   engine is a straight six that climbs through three gears (`Tools/make_engine.py` makes the two loops). The car is a
   green car icon on the map ("Your car"), at the edge of the minimap when it's far off; mark it to get a route back.
-  It stops on anything solid; it doesn't hurt anyone.
+  It stops on anything solid and never hurts anyone. A real hit crunches (louder the harder), shakes the camera,
+  stops a traffic car dead (it honks at you) and bends a lamp post over, its light going with it; a glancing blow
+  scrapes along. Nothing else dents.
   - **Model:** ["1930s vintage car"](https://www.fab.com/listings/eab4461b-9abf-49ab-86ad-d7888664dcd4) by
     **NimZeWarhog**, from Fab, under Creative Commons Attribution (CC-BY): the game must credit them. The GLB is in
     `SourceArt/VintageCar`. `Tools/City/build_vintage_car.py <work folder>` splits off the road wheels and scales it to
@@ -229,10 +234,16 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   36 km/h. They take corners the way a real car does: the rear axle follows a circle the steering can reach,
   slowed to a speed the tyres can hold, and every part of the car stays on the asphalt (test
   `DeadLedger.Traffic`). On narrow streets they pull out round parked cars when the other lane is clear and
-  otherwise wait tucked in to the kerb; they stop for people and for each other, and never hurt anyone. A car that
+  otherwise wait tucked in to the kerb; they stop for people and for each other, and never hurt anyone. They see
+  your car too: they brake for it, ease over in their lane when it's in the way or coming at them, pull round it when
+  it's parked, honk when you block them or drive at them, and never pass through it. A car that
   gets more than 240 m away comes back 110 to 200 m off, on a street you can't see yet. The dead ends (Pier 9, the
   lighthouse causeway) have none. Code: `DLTraffic.cpp`, on the street map in `CityLayout.inl`. The patrol cops now
   stand on the pavement corner of their crossing rather than in the road.
+- **People out at night**: 14 walkers (overcoats or work jackets in dull colours) on the pavements near you. They go
+  round the corners, cross only on the zebras and only when no car is coming (tests `DeadLedger.Walkers`), and step
+  smartly back from a car that comes at them anyway. Nobody stands in the road. Like the traffic, one that gets far
+  away comes back on a corner out of sight. Code: `DLWalker.cpp`.
 
 ## Opening, menus and settings
 
@@ -269,6 +280,7 @@ ghost radio voice.
 | `STG_*` | Stingers: clue, broadcast, wanted, solved, failed. Music ducks under them. |
 | `SFX_*`, `UI_*`, `AMB_Radio` | Gunshot, footsteps (3 takes, pitch varied), cuffs, tape record, heartbeat under 60 health, radio static at receivers on air, menu clicks, typewriter |
 | `SFX_EngineIdle`, `SFX_EngineDrive` | The car's straight six at 650 and 1800 rpm, made by `Tools/make_engine.py`; the car pitches and crossfades them with the revs and throttle |
+| `SFX_Crunch`, `SFX_Horn` | A crash (thump, folding metal, glass) and a two-tone 1930s horn, made by `Tools/make_car_sounds.py` |
 | `AMB_Harbour` | Real recordings: city skyline and waves with a far siren and car horn, a 60 s loop |
 | `AMB_Water`, `AMB_Club`, `AMB_Warehouse` | Real recordings placed in the world: water at the pier, voices behind the Velvet Room and diner doors, hum in the warehouse |
 
@@ -336,7 +348,9 @@ the crooked cops hunt you. Heat cools 4/s only while no cop can see you. In chap
 | `Bullet` | The visible bullet, muzzle flash and spark. Does the damage where it lands. Glow material: `Tools/make_tracer.py`. |
 | `Cop` + `CopController` | On duty: guard a corner or walk a beat (`DLStory::Beat`) → when Wanted, chase/shoot → search last-known. Navmesh, with a straight-line fallback. |
 | `DLInterior` | Doors (found by the facade's door material), the rooms built behind them, and the things to search. |
-| `DLCar` | Locke's car: the detective rides hidden in it and his move keys steer it. |
+| `DLCar` | Locke's car: the detective rides hidden in it and his move keys steer it. Crashes: crunch, shake, bent lamps. |
+| `DLTraffic` | The city's traffic: lanes, corners, overtaking, and reacting to your car. |
+| `DLWalker` | People on the pavements, crossing on the zebras. |
 | `DLHUD` | Canvas HUD: objective, ammo, lens marks, prompts, endings, letterbox and captions. |
 | `DLMap.cpp`, `DLSatchel.cpp` | Parts of `ADLHUD`: minimap, full map and route; satchel, cipher wheel, quick wheel. |
 | `DLMenu.cpp` | The menus (part of `ADLHUD`): title, pause tabs, settings, customize, confirm. A screen stack. |

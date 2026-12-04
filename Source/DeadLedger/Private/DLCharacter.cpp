@@ -263,6 +263,10 @@ void ADLCharacter::Tick(float DeltaSeconds)
 	Camera->PostProcessSettings.bOverride_ColorSaturation = Camera->PostProcessSettings.bOverride_VignetteIntensity = Lens > 0.f;
 	Camera->PostProcessSettings.ColorSaturation = FVector4(1.f, 1.f, 1.f, 1.f - 0.75f * Lens);
 	Camera->PostProcessSettings.VignetteIntensity = 0.4f + 0.9f * Lens;
+	// Shake: smooth noise, scaled by trauma squared so a knock is a shiver and a smash is a jolt.
+	Trauma = FMath::Max(0.f, Trauma - DeltaSeconds * 1.2f);
+	const float Shake = Trauma * Trauma, Clock = GetWorld()->GetTimeSeconds() * 24.f;
+	Camera->SetRelativeRotation(FRotator(FMath::PerlinNoise1D(Clock) * 5.f, FMath::PerlinNoise1D(Clock + 37.f) * 5.f, FMath::PerlinNoise1D(Clock + 71.f) * 7.f) * Shake);
 	if (const ADLCar* Driving = Car.Get())
 	{
 		// Ride along, and let the camera swing round behind the car as it picks up speed.

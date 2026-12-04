@@ -50,6 +50,8 @@ public:
 	void EnterCar(class ADLCar* Into);
 	void LeaveCar();
 	class ADLCar* GetCar() const { return Car.Get(); }
+	// Shake the camera (a crash): Amount 0..1 adds up and dies away in about a second.
+	void Jolt(float Amount) { Trauma = FMath::Min(1.f, Trauma + Amount); }
 
 	// The M1911. Loose rounds are in the game mode's satchel.
 	static constexpr int32 MagazineSize = 7;
@@ -143,4 +145,5 @@ private:
 	static constexpr float RaiseTime = 0.12f; // a touch longer than UDLAnimInstance takes to raise it
 	FTimerHandle ShotTimer;
 	float Stride = 0.f; // footsteps
+	float Trauma = 0.f; // camera shake, 0..1
 };

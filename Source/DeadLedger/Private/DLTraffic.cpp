@@ -235,8 +235,36 @@ void ADLTraffic::Tick(float DeltaSeconds)
 	}
 }
 
+void ADLTraffic::Movers(TArray<FDLMover>& Out) const
+{
+	for (const FDLTrafficCar& Car : Cars) if (Car.Body && Car.Body->IsVisible()) Out.Add({ Car.Pos, Car.Dir * Car.Speed });
+	for (const TWeakObjectPtr<AActor>& O : Others)
+		if (const ADLCar* It = Cast<ADLCar>(O.Get())) Out.Add({ FVector2D(It->GetActorLocation()), FVector2D(It->GetActorForwardVector()).GetSafeNormal() * It->GetSpeed() });
+}
+
+void ADLTraffic::Bump(const UPrimitiveComponent* Hit, float Impact)
+{
+	for (FDLTrafficCar& Car : Cars)
+		if (Car.Body == Hit)
+		{
+			Car.Speed = 0.f;
+			Car.Stunned = FMath::Clamp(Impact / 400.f, 1.f, 4.f);
+			Car.Horn = 0.f;
+			Honk(Car);
+		}
+}
+
+void ADLTraffic::Honk(FDLTrafficCar& Car)
+{
+	if (Car.Horn > 0.f) return;
+	Car.Horn = Rng.FRandRange(3.f, 5.f);
+	if (UDLAudio* Audio = UDLAudio::Get(this)) Audio->Sfx(TEXT("SFX_Horn"), FVector(Car.Pos, Car.Z + 80.f), 0.8f, /*bFar*/ true);
+}
+
 void ADLTraffic::Drive(FDLTrafficCar& Car, float Dt)
 {
+	if (Car.Stunned > 0.f) { Car.Stunned -= Dt; Car.Speed = 0.f; return; } // shaken, sitting where you hit it
+
 	const FVector2D From = Node(Car.A), To = Node(Car.B), Then = Node(Car.C), D = (To - From).GetSafeNormal(), R = Right(D);
 	const FVector2D Next = (Then - To).GetSafeNormal();
 	// The turn ahead (from where we are across the street now), or the one we're on.
@@ -256,8 +284,9 @@ void ADLTraffic::Drive(FDLTrafficCar& Car, float Dt)
 	// How far we can go: the nearest car or person on that way, less the room to stop.
 	const float Look = 600.f + Car.Speed * 1.5f;
 	float Gap = TNumericLimits<float>::Max();
+	enum { Person, Traffic, Yours } Blocker = Person;
 	bool bCarAhead = false;
-	auto Ahead = [&](const FVector2D& P, float Width, float Size, bool bCar)
+	auto Ahead = [&](const FVector2D& P, float Width, float Size, decltype(Blocker) Kind)
 	{
 		if ((P - Car.Pos | Car.Dir) <= 0.f) return; // behind us
 		float Along = 0.f;
@@ -268,32 +297,47 @@ void ADLTraffic::Drive(FDLTrafficCar& Car, float Dt)
 			const float T = L > 1.f ? FMath::Clamp((P - Path[i - 1]) | Seg, 0.f, L * L) / (L * L) : 0.f;
 			if (FVector2D::DistSquared(P, Path[i - 1] + Seg * T) < Width * Width)
 			{
-				if (Along + T * L - Size < Gap) { Gap = Along + T * L - Size; bCarAhead = bCar; }
+				if (Along + T * L - Size < Gap) { Gap = Along + T * L - Size; bCarAhead = Kind != Person; Blocker = Kind; }
 				return;
 			}
 			Along += L;
 		}
 	};
 	if (Car.Ghost <= 0.f)
-	{
-		for (const FDLTrafficCar& O : Cars) if (&O != &Car && O.Body->IsVisible()) Ahead(O.Pos, 200.f, CarLength, true);
-		for (const TWeakObjectPtr<AActor>& O : Others) if (O.IsValid()) Ahead(FVector2D(O->GetActorLocation()), 200.f, CarLength, true);
-	}
+		for (const FDLTrafficCar& O : Cars) if (&O != &Car && O.Body->IsVisible()) Ahead(O.Pos, 200.f, CarLength, Traffic);
+	// Your car is never driven through, however long it blocks the way. It's seen as wide and as long as it stands
+	// across our way (one parked across the street fills it).
+	float Dodge = 0.f;     // where across our street to go, to keep clear of it (0: no need)
+	bool bComing = false;  // it's coming at us down our side of the street
+	for (const TWeakObjectPtr<AActor>& O : Others)
+		if (const ADLCar* It = Cast<ADLCar>(O.Get()))
+		{
+			const FVector2D At(It->GetActorLocation()), Fwd = FVector2D(It->GetActorForwardVector()).GetSafeNormal();
+			const float Sin = FMath::Abs(Fwd ^ Car.Dir), Cos = FMath::Abs(Fwd | Car.Dir);
+			Ahead(At, HalfWidth + 236.f * Sin + 96.f * Cos, CarLength * 0.5f + 236.f * Cos + 96.f * Sin, Yours);
+			const float Along = (At - Car.Pos) | Car.Dir, Side = (At - From) | R;
+			if (Along <= 0.f || Along > 2500.f || FMath::Abs(Side - Car.Lat) > 400.f) continue;
+			Dodge = Side > Car.Lat ? 60.f : Squeeze;
+			bComing |= Along < 1800.f && FMath::Abs(Side - Car.Lat) < 220.f && -((Fwd * It->GetSpeed()) | Car.Dir) > 500.f;
+		}
 	TArray<FOverlapResult> People;
 	GetWorld()->OverlapMultiByObjectType(People, FVector(Car.Pos, Car.Z + 100.f), FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(Look + CarLength));
-	for (const FOverlapResult& P : People) if (const AActor* Who = P.GetActor()) Ahead(FVector2D(Who->GetActorLocation()), 150.f, CarLength * 0.5f + 50.f, false);
+	for (const FOverlapResult& P : People) if (const AActor* Who = P.GetActor()) Ahead(FVector2D(Who->GetActorLocation()), 150.f, CarLength * 0.5f + 50.f, Person);
 
 	float LatTo = Lane;
 	if (!Car.bCorner)
 	{
 		// The nearest parked car on our side of the street, ahead or alongside.
 		float Park = TNumericLimits<float>::Max();
-		for (const FVector2D& P : Parked)
+		auto Kerbside = [&](const FVector2D& P)
 		{
 			const FVector2D Rel = P - From;
 			const float Along = (Rel | D) - Car.S, Side = Rel | R;
 			if (Side > 60.f && Side < 420.f && Along > -CarLength && Along < 1800.f) Park = FMath::Min(Park, Along);
-		}
+		};
+		for (const FVector2D& P : Parked) Kerbside(P);
+		for (const TWeakObjectPtr<AActor>& O : Others) // your car, stopped at our kerb: pull round it like any other
+			if (const ADLCar* It = Cast<ADLCar>(O.Get()); It && FMath::Abs(It->GetSpeed()) < 50.f) Kerbside(FVector2D(It->GetActorLocation()));
 		if (Park < 1800.f)
 		{
 			// Pull out round it only with the other lane clear to well past it; otherwise wait behind it, tucked in to
@@ -320,13 +364,20 @@ void ADLTraffic::Drive(FDLTrafficCar& Car, float Dt)
 				return &O != &Car && O.Body->IsVisible() && O.bPassing && (O.Dir | D) < -0.3f && (Rel | D) > 0.f && (Rel | D) < 2500.f;
 			})) LatTo = Squeeze;
 		}
+		if (Dodge != 0.f && !Car.bPassing) LatTo = Dodge; // your car beside our way: over in the lane, away from it
 		// Into position for the turn (nearer the middle, for a sharp one to the right), and slow for it.
 		if (Turn.Into - Rear < 1500.f && !Car.bPassing) LatTo = FMath::Min(LatTo, TurnLane(From, To, Then));
 		if (Turn.Sweep != 0.f) Gap = FMath::Min(Gap, (Turn.Into - Rear) * 2.f + Bend / 1.1f);
 	}
 
-	// ponytail: two cars nose to nose with nowhere to go would wait for ever; after 8 s they drive through each other.
-	Car.Waited = Car.Speed < 10.f && bCarAhead ? Car.Waited + Dt : 0.f;
+	// The horn: held up by your car for a second and a half, or it's coming at us down our side.
+	Car.Horn = FMath::Max(0.f, Car.Horn - Dt);
+	Car.Blocked = Blocker == Yours && Car.Speed < 80.f ? Car.Blocked + Dt : 0.f;
+	if (Car.Blocked > 1.5f || bComing) Honk(Car);
+
+	// ponytail: two of ours nose to nose with nowhere to go would wait for ever; after 8 s they drive through each
+	// other (never through yours).
+	Car.Waited = Car.Speed < 10.f && bCarAhead && Blocker == Traffic ? Car.Waited + Dt : 0.f;
 	if (Car.Waited > 8.f) { Car.Ghost = 4.f; Car.Waited = 0.f; }
 	Car.Ghost = FMath::Max(0.f, Car.Ghost - Dt);
 

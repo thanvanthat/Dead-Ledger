@@ -1,5 +1,6 @@
 #include "DLTraffic.h"
 #include "DLCar.h"
+#include "DLWalker.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -62,6 +63,36 @@ bool FDeadLedgerCarTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("wheels straight, car straight"), ADLCar::YawRate(1500.f, 0.f), 0.f);
 	TestEqual(TEXT("standing still, no turn"), ADLCar::YawRate(0.f, ADLCar::MaxSteer), 0.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDeadLedgerWalkersTest, "DeadLedger.Walkers",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// People on foot: they walk on the pavement (clear of the kerb and the house fronts), cross on the zebra (out of
+// the junction), go only when the road is clear, and step out of the way of a car that comes at them anyway.
+bool FDeadLedgerWalkersTest::RunTest(const FString& Parameters)
+{
+	const float Radius = 38.f, Fronts = 500.f;
+	TestTrue(TEXT("the pavement line is clear of the kerb and the house fronts"), ADLWalker::Pavement - Radius >= ADLTraffic::Kerb && ADLWalker::Pavement + Radius <= Fronts);
+	TestTrue(TEXT("the zebra is out of the junction, past the house fronts"), ADLWalker::Zebra - Radius >= Fronts);
+
+	// Across a north-south street, 5.6 m south of the junction; cars drive up and down it.
+	const FVector2D A(ADLWalker::Pavement, -ADLWalker::Zebra), B(-ADLWalker::Pavement, -ADLWalker::Zebra);
+	auto Clear = [&](TArray<FDLMover> Cars) { return ADLWalker::ClearToCross(A, B, Cars, 196.f); };
+	TestTrue(TEXT("an empty road: go"), Clear({}));
+	TestFalse(TEXT("a car 20 m off coming at 36 km/h: wait"), Clear({ { FVector2D(-160.f, -2600.f), FVector2D(0.f, 1000.f) } }));
+	TestTrue(TEXT("a car 80 m off: go"), Clear({ { FVector2D(-160.f, -8600.f), FVector2D(0.f, 1000.f) } }));
+	TestTrue(TEXT("a car driving away: go"), Clear({ { FVector2D(160.f, -2000.f), FVector2D(0.f, -1000.f) } }));
+	TestFalse(TEXT("a car stopped on the zebra: wait"), Clear({ { FVector2D(160.f, -600.f), FVector2D::ZeroVector } }));
+	TestTrue(TEXT("a car on the cross street, driving past: go"), Clear({ { FVector2D(-3000.f, 160.f), FVector2D(-1000.f, 0.f) } }));
+
+	const FVector2D Me(100.f, 0.f);
+	const FVector2D Away = ADLWalker::Dodge(Me, TArray<FDLMover>{ { FVector2D(0.f, -900.f), FVector2D(0.f, 1000.f) } });
+	TestTrue(TEXT("a car coming straight at you: step aside, square to it, on your own side"), FMath::IsNearlyEqual(Away.X, 1.f) && FMath::IsNearlyZero(Away.Y));
+	TestTrue(TEXT("a car passing wide: stay"), ADLWalker::Dodge(Me, TArray<FDLMover>{ { FVector2D(-400.f, -900.f), FVector2D(0.f, 1000.f) } }).IsZero());
+	TestTrue(TEXT("a car gone by: stay"), ADLWalker::Dodge(Me, TArray<FDLMover>{ { FVector2D(0.f, 900.f), FVector2D(0.f, 1000.f) } }).IsZero());
+	TestTrue(TEXT("a car creeping: stay"), ADLWalker::Dodge(Me, TArray<FDLMover>{ { FVector2D(0.f, -300.f), FVector2D(0.f, 100.f) } }).IsZero());
 	return true;
 }
 

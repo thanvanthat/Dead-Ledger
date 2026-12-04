@@ -2,7 +2,13 @@
 #include "DLAudio.h"
 #include "DLCharacter.h"
 #include "DLSettings.h"
+#include "DLTraffic.h"
+#include "DLWorld.h"
+#include "EngineUtils.h"
 #include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -207,6 +213,7 @@ void ADLCar::Tick(float DeltaSeconds)
 			const FVector At = Hit.Location - Lift + Wall * 2.f;
 			const FVector Along = FVector::VectorPlaneProject(To - At, Wall); // what's left of the move, along the wall
 			const float HeadOn = FMath::Abs(FVector::DotProduct(Rot.Vector(), Wall));
+			Crash(Hit, FMath::Abs(Speed) * HeadOn, Rot.Vector() * FMath::Sign(Speed));
 			To = At;
 			FHitResult Again;
 			if (!GetWorld()->SweepSingleByChannel(Again, At + Lift, At + Along + Lift, Rot.Quaternion(), ECC_Pawn, Box, Q)) To = At + Along;
@@ -219,6 +226,69 @@ void ADLCar::Tick(float DeltaSeconds)
 	if (GetWorld()->LineTraceSingleByChannel(Ground, To + FVector(0.f, 0.f, 150.f), To - FVector(0.f, 0.f, 300.f), ECC_Visibility, Q)) To.Z = Ground.ImpactPoint.Z;
 	SetActorLocationAndRotation(To, Rot);
 	Show(Held.X, Held.Y, Turn, Dt);
+}
+
+namespace
+{
+	// A lamp's head moved (its post bent): the light goes with it.
+	void MoveLamp(UWorld* World, const FVector& Was, const FVector& Now)
+	{
+		for (TActorIterator<ADLStreetLights> It(World); It; ++It) It->Moved(Was, Now);
+		for (TActorIterator<APointLight> It(World); It; ++It) // the Pier District's own lamps
+			if (FVector::Dist2D(It->GetActorLocation(), Was) < 60.f && FMath::Abs(It->GetActorLocation().Z - Was.Z) < 150.f) It->SetActorLocation(Now);
+	}
+
+	// A lamp post hit hard bends over at its foot, away from the car, up to 40 degrees: one of the city's instanced
+	// lamps, or a post in the Pier District (a thin, tall engine cube). Anything else is too solid to give.
+	void BendPost(UWorld* World, const FHitResult& Hit, const FVector& Way, float Impact)
+	{
+		UPrimitiveComponent* C = Hit.GetComponent();
+		if (!C) return;
+		const FVector Axis = FVector::CrossProduct(FVector::UpVector, Way.GetSafeNormal2D()).GetSafeNormal(); // tips the top along Way
+		const float Add = FMath::DegreesToRadians(FMath::Clamp(Impact / 40.f, 6.f, 30.f));
+		auto Tilt = [&](FTransform& T, const FVector& Foot)
+		{
+			const float Now = FMath::Acos(FMath::Clamp(T.GetRotation().GetUpVector().Z, -1.f, 1.f));
+			const float By = FMath::Min(Add, FMath::DegreesToRadians(40.f) - Now);
+			if (By <= 0.01f || Axis.IsNearlyZero()) return false; // already over as far as it goes
+			const FQuat Q(Axis, By);
+			T.SetRotation(Q * T.GetRotation());
+			T.SetLocation(Foot + Q.RotateVector(T.GetLocation() - Foot));
+			return true;
+		};
+		if (UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(C); Ism && Hit.Item != INDEX_NONE && Ism->GetOwner()->ActorHasTag(TEXT("Lamp")))
+		{
+			FTransform T;
+			Ism->GetInstanceTransform(Hit.Item, T, true);
+			const FVector Foot = T.GetLocation(), Was = Foot + T.GetRotation().GetUpVector() * 470.f;
+			if (!Tilt(T, Foot)) return;
+			Ism->UpdateInstanceTransform(Hit.Item, T, true, true, true);
+			MoveLamp(World, Was, Foot + T.GetRotation().GetUpVector() * 470.f);
+		}
+		else if (const UStaticMeshComponent* Smc = Cast<UStaticMeshComponent>(C); Smc && Cast<AStaticMeshActor>(C->GetOwner()) && Smc->GetStaticMesh()
+			&& Smc->GetStaticMesh()->GetName() == TEXT("Cube") && C->GetComponentScale().X < 0.4f && C->GetComponentScale().Y < 0.4f && C->GetComponentScale().Z > 3.f)
+		{
+			FTransform T = C->GetComponentTransform();
+			const FVector Up = T.GetRotation().GetUpVector(), Foot = T.GetLocation() - Up * 50.f * T.GetScale3D().Z, Was = Foot + Up * 480.f;
+			if (!Tilt(T, Foot)) return;
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetWorldTransform(T, false, nullptr, ETeleportType::TeleportPhysics);
+			C->RecreatePhysicsState();
+			MoveLamp(World, Was, Foot + T.GetRotation().GetUpVector() * 480.f);
+		}
+	}
+}
+
+void ADLCar::Crash(const FHitResult& Hit, float Impact, const FVector& Way)
+{
+	const float Now = GetWorld()->GetTimeSeconds();
+	// A person isn't a crash: the car just stops short (they flinch away; violence stays off screen).
+	if (Impact < 120.f || Now - LastCrash < 0.4f || Cast<APawn>(Hit.GetActor())) return; // a nudge, or still grinding along a wall
+	LastCrash = Now;
+	if (UDLAudio* Audio = UDLAudio::Get(this)) Audio->Sfx(TEXT("SFX_Crunch"), Hit.ImpactPoint, FMath::Clamp(Impact / 1200.f, 0.2f, 1.f));
+	if (ADLCharacter* Driver = Cast<ADLCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Driver->Jolt(FMath::Clamp(Impact / 1500.f, 0.15f, 1.f));
+	if (ADLTraffic* Traffic = Cast<ADLTraffic>(Hit.GetActor())) Traffic->Bump(Hit.GetComponent(), Impact);
+	else if (Impact > 250.f) BendPost(GetWorld(), Hit, Way, Impact);
 }
 
 float ADLCar::YawRate(float Speed, float Steer)

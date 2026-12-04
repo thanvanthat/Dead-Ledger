@@ -30,6 +30,7 @@ class DEADLEDGER_API ADLStreetLights : public AActor
 public:
 	ADLStreetLights();
 	virtual void Tick(float DeltaSeconds) override;
+	void Moved(const FVector& From, const FVector& To); // a lamp head knocked from From to To (a bent post)
 
 protected:
 	virtual void BeginPlay() override;

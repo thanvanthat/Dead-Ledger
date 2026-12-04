@@ -4,7 +4,8 @@
 // while driving he rides hidden inside it and his move input steers the car instead. The car is kinematic but
 // drives like one: the front wheels turn at a steering-wheel pace, the car turns about its rear axle on the circle
 // that lock gives, runs wide when the tyres can't hold the turn, pulls like a 1930s six and brakes on drums. It
-// sweeps a box ahead of itself: a glancing blow scrapes along a wall, a head-on one stops it. It sits on whatever
+// sweeps a box ahead of itself: a glancing blow scrapes along a wall, a head-on one stops it. A real hit crunches
+// (louder the harder), shakes the camera, stops a traffic car dead and bends a lamp post over. It sits on whatever
 // ground is under it.
 //
 // The model is "1930s vintage car" by NimZeWarhog (Fab, CC-BY), split by Tools/City/build_vintage_car.py into a
@@ -75,6 +76,8 @@ protected:
 private:
 	void Engine(float Throttle, float Dt);
 	void Show(float Throttle, float Turn, float Yawing, float Dt); // wheels, springs and lamps
+	void Crash(const FHitResult& Hit, float Impact, const FVector& Way); // Impact: cm/s into what was hit
+	float LastCrash = -10.f;
 
 	FVector2D Input = FVector2D::ZeroVector;
 	float Speed = 0.f;

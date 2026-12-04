@@ -310,7 +310,7 @@ void ADLBuildings::Build()
 	FRandomStream R(static_cast<int32>(Seed));
 
 	UMaterialInterface *Floor = Mat(TEXT("M_Planks")), *Wall = Mat(TEXT("M_Wall")), *Ceiling = Mat(TEXT("MI_White")), *Wood = Mat(TEXT("MI_Door")),
-		*Iron = Mat(TEXT("MI_Iron")), *Brass = Mat(TEXT("MI_Brass")), *Paper = Mat(TEXT("MI_Paper")), *Red = Mat(TEXT("MI_CanvasRed")),
+		*Iron = Mat(TEXT("MI_Iron")), *Brass = Mat(TEXT("MI_Brass")), *PaperMat = Mat(TEXT("MI_Paper")), *Red = Mat(TEXT("MI_CanvasRed")),
 		*Green = Mat(TEXT("MI_CanvasGreen")), *Stone = Mat(TEXT("MI_Stone")), *Glow = Mat(TEXT("MI_LampGlow")), *Night = Mat(TEXT("MI_FarDark")),
 		*Glass = Mat(TEXT("MI_Glass")), *Paving = Mat(TEXT("MI_Paving"));
 
@@ -367,7 +367,7 @@ void ADLBuildings::Build()
 	};
 	auto Clutter = [&](double X0, double Y0, double X1, double Y1, double Z, int32 N)
 	{
-		UMaterialInterface* Mix[] = { Paper, Red, Green, Brass, Iron };
+		UMaterialInterface* Mix[] = { PaperMat, Red, Green, Brass, Iron };
 		for (int32 i = 0; i < N; ++i)
 		{
 			const double X = R.FRandRange(X0, X1), Y = R.FRandRange(Y0, Y1), S = R.FRandRange(8, 22), Hh = R.FRandRange(10, 30);
@@ -379,15 +379,15 @@ void ADLBuildings::Build()
 	{
 	case EDLRoom::Home:
 		Box({ -200, 200, 0 }, { 200, 500, 2 }, Red, false);                                  // rug
-		Box({ 200, 430, 0 }, { 400, 710, 40 }, Wood); Box({ 205, 435, 40 }, { 395, 705, 62 }, Paper);
-		Box({ 200, 690, 0 }, { 400, 710, 115 }, Wood); Box({ 230, 640, 62 }, { 370, 688, 78 }, Paper);
+		Box({ 200, 430, 0 }, { 400, 710, 40 }, Wood); Box({ 205, 435, 40 }, { 395, 705, 62 }, PaperMat);
+		Box({ 200, 690, 0 }, { 400, 710, 115 }, Wood); Box({ 230, 640, 62 }, { 370, 688, 78 }, PaperMat);
 		Spot({ 300, 380, 60 }, TEXT("the mattress"));
 		Box({ -400, 600, 0 }, { -280, 710, 210 }, Wood); Box({ -341, 597, 15 }, { -339, 600, 200 }, Iron, false);
 		Spot({ -340, 530, 60 }, TEXT("the wardrobe"));
 		Box({ -410, 290, 0 }, { -350, 440, 90 }, Wood); Box({ -409, 320, 120 }, { -404, 410, 205 }, Glass, false);
 		Spot({ -320, 365, 60 }, TEXT("the dresser drawers"));
 		Table(-80, 280, 100, 400, 76, Wood); Chair(-120, 340); Chair(140, 340);
-		Box({ -20, 310, 76 }, { 20, 340, 78 }, Paper, false);
+		Box({ -20, 310, 76 }, { 20, 340, 78 }, PaperMat, false);
 		Spot({ 10, 345, 60 }, TEXT("the letters on the table"));
 		Box({ 340, 30, 0 }, { 400, 300, 90 }, Wood); Box({ 335, 30, 90 }, { 405, 300, 95 }, Stone); Box({ 345, 60, 95 }, { 395, 130, 110 }, Iron);
 		Spot({ 290, 170, 60 }, TEXT("the kitchen cupboard"));

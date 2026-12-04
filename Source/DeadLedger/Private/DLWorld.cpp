@@ -88,6 +88,16 @@ void ADLStreetLights::Tick(float DeltaSeconds)
 	for (int32 s = 0; s < LitBy.Num(); ++s) if (LitBy[s] == INDEX_NONE) Lights[s]->SetIntensity(0.f);
 }
 
+void ADLStreetLights::Moved(const FVector& From, const FVector& To)
+{
+	for (int32 i = 0; i < Lamps.Num(); ++i)
+		if (FVector::DistSquared(Lamps[i], From) < FMath::Square(100.f))
+		{
+			Lamps[i] = To;
+			if (const int32 Slot = LitBy.Find(i); Slot != INDEX_NONE) Lights[Slot]->SetWorldLocation(To);
+		}
+}
+
 ADLBeam::ADLBeam()
 {
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));

@@ -13,6 +13,7 @@
 #include "DLSettings.h"
 #include "DLStory.h"
 #include "DLTraffic.h"
+#include "DLWalker.h"
 #include "Camera/PlayerCameraManager.h"
 #include "EngineUtils.h"
 #include "GameFramework/PawnMovementComponent.h"
@@ -80,6 +81,12 @@ void ADLGameMode::StartPlay()
 		Cab->DisplayName = Stand.Name;
 	}
 	GetWorld()->SpawnActor<ADLTraffic>(); // after the cabs: it keeps clear of them
+	for (int32 i = 0; i < ADLWalker::Count; ++i) // people on the pavements; each finds itself a corner near the camera
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		GetWorld()->SpawnActor<ADLWalker>(FVector(0.f, 0.f, 50000.f + i * 300.f), FRotator::ZeroRotator, Params);
+	}
 	for (const FVector2D& At : DLStory::Receivers()) GetWorld()->SpawnActor<ARadioReceiver>(FVector(At, 60.f), FRotator::ZeroRotator);
 	for (const FVector2D& At : DLStory::Patrols())
 	{

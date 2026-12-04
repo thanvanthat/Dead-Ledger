@@ -1,7 +1,9 @@
 // The city's traffic: 1930s sedans (the same model as the detective's car) driving the streets on the right, rounding
 // the corners, pulling out round parked cars when the other lane is clear, waiting when it isn't, and stopping for
-// people and for each other. Only the streets near the camera have any: a car that gets too far off comes back on a
-// street a hundred metres or more away.
+// people and for each other. Your car is solid to them: they brake for it (seen as wide as it stands across their
+// way), ease over in their lane to keep clear of it, pull round it when it's parked, sound the horn when it holds
+// them up or comes at them down their lane, and stop dead when you hit one. Only the streets near the camera have
+// any: a car that gets too far off comes back on a street a hundred metres or more away.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -42,9 +44,15 @@ struct FDLTrafficCar
 	bool bPassing = false;            // out in the other lane, round a parked car
 	float Speed = 0.f, Spin = 0.f, Steer = 0.f, Yaw = 0.f;
 	float Waited = 0.f, Ghost = 0.f;  // stuck behind another car for so long, and the time left ignoring cars
+	float Blocked = 0.f;              // stopped for your car so long
+	float Horn = 0.f;                 // seconds before it will sound the horn again
+	float Stunned = 0.f;              // seconds left sitting where your car hit it
 	FVector2D Pos = FVector2D::ZeroVector, Dir = FVector2D(1.f, 0.f);
 	float Z = 0.f;
 };
+
+// Something on the road that people on foot have to mind: where its middle is and its velocity (cm, cm/s).
+struct FDLMover { FVector2D Pos, Vel; };
 
 UCLASS()
 class DEADLEDGER_API ADLTraffic : public AActor
@@ -73,6 +81,11 @@ public:
 	// Where across the street to be, going into that turn.
 	static float TurnLane(const FVector2D& A, const FVector2D& B, const FVector2D& C);
 
+	// Every car on the road, ours and yours.
+	void Movers(TArray<FDLMover>& Out) const;
+	// Your car hit Hit (one of ours?) at Impact cm/s: that car stops dead for a moment and leans on its horn.
+	void Bump(const UPrimitiveComponent* Hit, float Impact);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -81,6 +94,7 @@ private:
 	void Enter(FDLTrafficCar& Car, int32 From, int32 To, float S);
 	void Drive(FDLTrafficCar& Car, float Dt);
 	void Pose(FDLTrafficCar& Car, float Dt);
+	void Honk(FDLTrafficCar& Car);
 	FVector2D Node(int32 i) const { return FVector2D(Nodes[i]); }
 	FVector2D Camera() const;
 
