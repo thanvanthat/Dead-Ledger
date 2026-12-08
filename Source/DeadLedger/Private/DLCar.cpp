@@ -1,6 +1,7 @@
 #include "DLCar.h"
 #include "DLAudio.h"
 #include "DLCharacter.h"
+#include "DLJolt.h"
 #include "DLSettings.h"
 #include "DLTraffic.h"
 #include "DLWorld.h"
@@ -82,32 +83,26 @@ void ADLCar::BeginPlay()
 	const int32 Glass = Body->GetMaterialIndex(TEXT("Slot6"));
 	if (Glass != INDEX_NONE) LampGlass = Body->CreateDynamicMaterialInstance(Glass);
 	DisplayName = TEXT("your car");
+	if (UDLJolt* Jolt = UDLJolt::Get(this)) Jolt->AddCar(this);
 	if (UDLAudio* Audio = UDLAudio::Get(this))
 	{
 		IdleSound = Audio->Attach(TEXT("SFX_EngineIdle"), Mesh);
 		DriveSound = Audio->Attach(TEXT("SFX_EngineDrive"), Mesh);
 	}
-	Show(0.f, 0.f, 0.f, 0.f);
+	Show(0.f, nullptr, 0.f);
 }
 
-void ADLCar::Show(float Throttle, float Turn, float Yawing, float Dt)
+void ADLCar::Show(float Throttle, const float* WheelDrop, float Dt)
 {
-	// The wheels roll with the road; the front pair show the lock the car is turning on.
+	// The wheels roll with the road, hang on their springs, and the front pair show the lock.
 	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed * Dt / WheelRadius), 360.f);
 	for (int32 i = 0; i < Wheels.Num(); ++i)
 	{
 		const FQuat Steer(FRotator(0.f, i < 2 ? SteerAngle : 0.f, 0.f));
 		const FQuat Turned(FRotator(-Spin, 0.f, 0.f));
 		const FQuat Side(FRotator(0.f, i % 2 ? 180.f : 0.f, 0.f)); // the right-hand wheels face out the other way
-		Wheels[i]->SetRelativeRotation(Steer * Turned * Side);
+		Wheels[i]->SetRelativeLocationAndRotation(WheelAt[i] - FVector(0.f, 0.f, WheelDrop ? FMath::Clamp(WheelDrop[i], -15.f, 25.f) : 0.f), Steer * Turned * Side);
 	}
-
-	// The body on its springs: squats when it pulls away, dives when it brakes, leans out of a turn.
-	const float Accel = Dt > 0.f ? (Speed - LastSpeed) / Dt : 0.f;
-	LastSpeed = Speed;
-	Pitch = FMath::FInterpTo(Pitch, FMath::Clamp(Accel * 0.0011f, -2.4f, 1.4f), Dt, 5.f);
-	Roll = FMath::FInterpTo(Roll, FMath::Clamp(-Speed * FMath::DegreesToRadians(Yawing) * 0.0016f, -3.f, 3.f), Dt, 4.f);
-	Body->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
 
 	// Lamps: lit while the engine runs, the tail lamps brighter on the brake.
 	const bool bBraking = bDriven && ((Throttle < -0.1f && Speed > 30.f) || (Throttle > 0.1f && Speed < -30.f));
@@ -115,17 +110,14 @@ void ADLCar::Show(float Throttle, float Turn, float Yawing, float Dt)
 	TailLeft->SetIntensity(bDriven ? (bBraking ? 60.f : 12.f) : 0.f);
 	TailRight->SetIntensity(TailLeft->Intensity);
 }
-void ADLCar::Engine(float Throttle, float Dt)
+
+void ADLCar::Engine(float Throttle, float JoltRpm, float Dt)
 {
-	// Three gears: the revs climb, drop on the change and climb again.
-	const float Ground = FMath::Abs(Speed);
-	static const float GearTop[3] = { 700.f, 1500.f, TopSpeed };
-	int32 Gear = 0;
-	while (Gear < 2 && Ground > GearTop[Gear]) ++Gear;
-	float Target = 650.f + Ground / GearTop[Gear] * 2600.f;
-	Target = FMath::Max(Target, 650.f + 900.f * FMath::Abs(Throttle) * (Ground < 100.f ? 1.f : 0.f)); // blipping it standing still
+	// Jolt's revs (it changes gear), and a blip when you rev it standing still.
+	float Target = FMath::Max(JoltRpm, 650.f);
+	Target = FMath::Max(Target, 650.f + 900.f * FMath::Abs(Throttle) * (FMath::Abs(Speed) < 100.f ? 1.f : 0.f));
 	Running = FMath::FInterpConstantTo(Running, bDriven ? 1.f : 0.f, Dt, bDriven ? 2.f : 0.8f);
-	Rpm = FMath::FInterpTo(FMath::Max(Rpm, 300.f), Target, Dt, 5.f) * (Running > 0.f ? 1.f : 0.f);
+	Rpm = FMath::FInterpTo(FMath::Max(Rpm, 300.f), Target, Dt, 8.f) * (Running > 0.f ? 1.f : 0.f);
 	Load = FMath::FInterpTo(Load, FMath::Abs(Throttle), Dt, 5.f);
 	if (!IdleSound || !DriveSound) return;
 
@@ -168,64 +160,33 @@ void ADLCar::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+	UDLJolt* Jolt = UDLJolt::Get(this);
+	FDLJoltCarState State;
+	const bool bJolt = Jolt && Jolt->CarState(State);
+	Speed = bJolt ? State.Forward : 0.f;
 	const FVector2D Held = bDriven ? Input : FVector2D::ZeroVector;
-	Engine(Held.X, Dt);
-	if (!bDriven) { Show(0.f, 0.f, 0.f, Dt); return; }
-
-	// Throttle: a 1930s six pulls hard off the line and runs out of breath near the top (power-limited, so the
-	// push falls with speed). Drum brakes, about 0.75 g. Let go and it rolls to a stop on the engine and the air.
-	const float Throttle = FMath::Clamp(Input.X, -1.f, 1.f);
-	const float Pace = FMath::Abs(Speed);
-	const float Pull = FMath::Min(450.f, 400000.f / FMath::Max(Pace, 1.f)), Brakes = 750.f;
-	const float Coast = 150.f + 2.5e-5f * Pace * Pace;
-	if (Throttle > 0.f) Speed += (Speed < -1.f ? Brakes : Pull) * Throttle * Dt;
-	else if (Throttle < 0.f) Speed += (Speed > 1.f ? Brakes : 350.f) * Throttle * Dt;
-	else Speed = FMath::FInterpConstantTo(Speed, 0.f, Dt, Coast);
-	Speed = FMath::Clamp(Speed, -Reverse, TopSpeed);
-
-	// The front wheels turn at a steering-wheel pace (lock to lock in about two thirds of a second), and the car
-	// turns about its rear axle on the circle that lock gives, no tighter than the tyres can hold.
-	SteerAngle = FMath::FInterpConstantTo(SteerAngle, FMath::Clamp(Input.Y, -1.f, 1.f) * MaxSteer, Dt, 90.f);
 	Input = FVector2D::ZeroVector; // fresh each frame from the move keys
-	const float Turn = YawRate(Speed, SteerAngle);
-	const FRotator Was = GetActorRotation();
-	FRotator Rot = Was;
-	Rot.Yaw += Turn * Dt;
-	const FVector From = GetActorLocation();
-	const FVector Rear = From - Was.Vector() * RearAxle;
-	const FVector Heading = FRotator(0.f, Was.Yaw + Turn * Dt * 0.5f, 0.f).Vector(); // the way the axle rolls this step
-	FVector To = Rear + Heading * Speed * Dt + Rot.Vector() * RearAxle;
-	To.Z = From.Z;
 
-	// Sweep the body there. A glancing blow scrapes along the wall and loses a little speed; the more head-on, the
-	// more it loses, and straight on it stops with a small rebound.
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(DLCar), false, this);
-	if (APawn* Driver = UGameplayStatics::GetPlayerPawn(this, 0)) Q.AddIgnoredActor(Driver);
-	const FCollisionShape Box = FCollisionShape::MakeBox(FVector(236.f, 96.f, 50.f));
-	const FVector Lift(0.f, 0.f, 90.f); // above kerbs, below awnings
-	FHitResult Hit;
-	if (GetWorld()->SweepSingleByChannel(Hit, From + Lift, To + Lift, Rot.Quaternion(), ECC_Pawn, Box, Q))
+	// Back on the throttle while rolling forward (or the other way round) is the brake; standing still it's reverse.
+	float Throttle = FMath::Clamp(Held.X, -1.f, 1.f), Brake = 0.f;
+	if ((Throttle < 0.f && Speed > 100.f) || (Throttle > 0.f && Speed < -100.f)) { Brake = FMath::Abs(Throttle); Throttle = 0.f; }
+	// The front wheels turn at a steering-wheel pace: lock to lock in about two thirds of a second.
+	SteerAngle = FMath::FInterpConstantTo(SteerAngle, FMath::Clamp(Held.Y, -1.f, 1.f) * MaxSteer, Dt, 90.f);
+	if (Jolt) Jolt->DriveCar(Throttle, SteerAngle / MaxSteer, Brake, bDriven ? 0.f : 1.f);
+
+	Engine(Held.X, bJolt && bDriven ? State.Rpm : 0.f, Dt);
+	Show(Held.X, bJolt ? State.WheelDrop : nullptr, Dt);
+	if (!Jolt) return;
+	for (const FDLJoltCrash& C : Jolt->TakeCrashes())
 	{
-		const FVector Wall = FVector(Hit.ImpactNormal.X, Hit.ImpactNormal.Y, 0.f).GetSafeNormal();
-		if (Hit.bStartPenetrating) { To = From + Wall * 5.f; Rot = Was; Speed *= -0.1f; }
-		else
-		{
-			const FVector At = Hit.Location - Lift + Wall * 2.f;
-			const FVector Along = FVector::VectorPlaneProject(To - At, Wall); // what's left of the move, along the wall
-			const float HeadOn = FMath::Abs(FVector::DotProduct(Rot.Vector(), Wall));
-			Crash(Hit, FMath::Abs(Speed) * HeadOn, Rot.Vector() * FMath::Sign(Speed));
-			To = At;
-			FHitResult Again;
-			if (!GetWorld()->SweepSingleByChannel(Again, At + Lift, At + Along + Lift, Rot.Quaternion(), ECC_Pawn, Box, Q)) To = At + Along;
-			Speed = HeadOn > 0.85f ? -0.1f * Speed : Speed * (1.f - HeadOn);
-		}
+		FHitResult Hit;
+		Hit.Component = C.Other;
+		Hit.Item = C.Item;
+		Hit.HitObjectHandle = FActorInstanceHandle(C.Other.IsValid() ? C.Other->GetOwner() : nullptr);
+		Hit.ImpactPoint = Hit.Location = C.Point;
+		Hit.ImpactNormal = Hit.Normal = C.Normal;
+		Crash(Hit, C.Impact, -C.Normal);
 	}
-
-	// Sit on the ground: the road, or the pavement 12 cm up.
-	FHitResult Ground;
-	if (GetWorld()->LineTraceSingleByChannel(Ground, To + FVector(0.f, 0.f, 150.f), To - FVector(0.f, 0.f, 300.f), ECC_Visibility, Q)) To.Z = Ground.ImpactPoint.Z;
-	SetActorLocationAndRotation(To, Rot);
-	Show(Held.X, Held.Y, Turn, Dt);
 }
 
 namespace
@@ -288,12 +249,9 @@ void ADLCar::Crash(const FHitResult& Hit, float Impact, const FVector& Way)
 	if (UDLAudio* Audio = UDLAudio::Get(this)) Audio->Sfx(TEXT("SFX_Crunch"), Hit.ImpactPoint, FMath::Clamp(Impact / 1200.f, 0.2f, 1.f));
 	if (ADLCharacter* Driver = Cast<ADLCharacter>(UGameplayStatics::GetPlayerPawn(this, 0))) Driver->Jolt(FMath::Clamp(Impact / 1500.f, 0.15f, 1.f));
 	if (ADLTraffic* Traffic = Cast<ADLTraffic>(Hit.GetActor())) Traffic->Bump(Hit.GetComponent(), Impact);
-	else if (Impact > 250.f) BendPost(GetWorld(), Hit, Way, Impact);
-}
-
-float ADLCar::YawRate(float Speed, float Steer)
-{
-	float Rate = Speed * FMath::Tan(FMath::DegreesToRadians(Steer)) / Wheelbase; // radians a second
-	const float Most = Grip / FMath::Max(FMath::Abs(Speed), 1.f);              // sideways pull v * rate held to Grip
-	return FMath::RadiansToDegrees(FMath::Clamp(Rate, -Most, Most));
+	else if (Impact > 250.f)
+	{
+		BendPost(GetWorld(), Hit, Way, Impact);
+		if (UDLJolt* Jolt = UDLJolt::Get(this)) Jolt->Restream(Hit.GetComponent(), Hit.Item); // Jolt's post bends too
+	}
 }

@@ -216,8 +216,8 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   the city), a quarter something for the satchel, the rest nothing. The same door always gives the same room. You
   can't go in while you're Wanted. The Pier 9 warehouse and the lighthouse keep their own insides.
 - **Your car** is parked outside Precinct 9: a big late-thirties sedan, blue with a cream canvas roof, chrome grille and
-  side pipes. E gets in and out; W/S drive and brake, A/D steer. The wheels roll and the front pair steer, the body
-  squats, dives and leans on its springs, the headlamps light the street and the tail lamps brighten on the brake. The
+  side pipes. E gets in and out; W/S drive and brake, A/D steer. It is a real vehicle in Jolt (below): four sprung
+  wheels, rear drive, three gears and a light traction control. The body squats, dives and leans on its springs, the headlamps light the street and the tail lamps brighten on the brake. The
   engine is a straight six that climbs through three gears (`Tools/make_engine.py` makes the two loops). The car is a
   green car icon on the map ("Your car"), at the edge of the minimap when it's far off; mark it to get a route back.
   It stops on anything solid and never hurts anyone. A real hit crunches (louder the harder), shakes the camera,
@@ -231,6 +231,13 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   - **The city's other cars** are the same model in the colours of the day (mostly black, then maroon, green, grey,
     cream and blue); the cabs are amber. `Tools/City/park_vintage_cars.py` swaps them in. Run it again after
     `dress_district.py`, which puts the old sedans back.
+- **Physics: Jolt.** [Jolt Physics](https://github.com/jrouwe/JoltPhysics) 5.7.0 (MIT, Jorrit Rouwe) is compiled
+  into the game as its own module (`Source/Jolt`) and runs beside Unreal's physics, which still does walking and
+  traces. It moves three things. **Your car.** **Loose street props**: bins and barrels within 25 m of you come loose,
+  so a bullet rattles a bin and the car shoves barrels aside; once still and out of sight they go back to being part
+  of the street. **A cop who goes down** falls as a ragdoll of eleven bodies with joints, pushed the way the shot came.
+  The street around whatever Jolt is moving is copied in as static bodies, and people and traffic as moving ones.
+  Code: `DLJolt.cpp`. Test `DeadLedger.Car` drives the car on a test slab (pull-away, turn, brakes, a dropped box).
 - **Traffic**: 18 cars (the same model, mostly black, a few cabs) drive the streets near you on the right, at about
   36 km/h. They take corners the way a real car does: the rear axle follows a circle the steering can reach,
   slowed to a speed the tyres can hold, and every part of the car stays on the asphalt (test
@@ -275,8 +282,8 @@ ghost radio voice.
 
 | Cue | Use |
 |---|---|
-| `MUS_Menu` | Title screen loop |
-| `MUS_Intro` | The opening (52 s, hits the title card on the braam) |
+| `MUS_Menu` | Title screen loop: a noir jazz ballad from ACE-Step 1.5 (`Tools/Score/make_ace_music.py`) |
+| `MUS_Intro` | The opening (52 s): an ACE-Step overture into the composer's braam on the title card |
 | `MUS_Explore`, `MUS_Tension`, `MUS_Chase` | Three synced stems. Tension comes in with heat, a broadcast or chapter 3; chase while wanted. Each layer holds 8 s before it fades, so it never flip-flops. |
 | `STG_*` | Stingers: clue, broadcast, wanted, solved, failed. Music ducks under them. |
 | `SFX_*`, `UI_*`, `AMB_Radio` | Gunshot, footsteps (3 takes, pitch varied), cuffs, tape record, heartbeat under 60 health, radio static at receivers on air, menu clicks, typewriter |
@@ -355,9 +362,10 @@ recognises you and you are Wanted. In chapter 6 the whole force is told to look 
 | `DLMannequin.h` | Shared body setup: UE5 Manny/Quinn, pistol on `HandGrip_R`, muzzle socket, aim input, MetaHuman face lookup. |
 | `DLAnimInstance` | Native locomotion, upper-body aim and one-off actions (`UDLAnimInstance`) and the copy-pose instance that carries MetaHuman heads. |
 | `Bullet` | The visible bullet, muzzle flash and spark. Does the damage where it lands. Glow material: `Tools/make_tracer.py`. |
-| `Cop` + `CopController` | On duty: guard a corner or walk a beat (`DLStory::Beat`) → when Wanted, chase/shoot → search last-known. Navmesh, with a straight-line fallback. |
+| `Cop` + `CopController` | On duty: guard a corner or walk a beat (`DLStory::Beat`) → when Wanted, chase/shoot → search last-known. Navmesh (Recast) with Detour crowd steering, so cops step round each other; straight-line fallback. |
 | `DLInterior` | Doors (found by the facade's door material), the rooms built behind them, and the things to search. |
 | `DLCar` | Locke's car: the detective rides hidden in it and his move keys steer it. Crashes: crunch, shake, bent lamps. |
+| `DLJolt` | The Jolt world: the car, loose props, ragdolls, and the street copied in around them. |
 | `DLTraffic` | The city's traffic: lanes, corners, overtaking, and reacting to your car. |
 | `DLWalker` | People on the pavements, crossing on the zebras. |
 | `DLHUD` | Canvas HUD: objective, ammo, lens marks, prompts, endings, letterbox and captions. |
@@ -367,6 +375,20 @@ recognises you and you are Wanted. In chapter 6 the whole force is told to look 
 | `DLSettings` | Saved options (`UGameUserSettings` subclass): volumes, display, controls, accessibility, look. |
 | `DLAudio` | Voices, music stems, stingers, ducking, SFX with variation, footsteps, ambience. |
 | `DLIntro` | `ADLCinematic`: title view, opening, chapter scenes, talk close-ups, customize preview. |
+
+## Third-party code and tools
+
+| What | Licence | Used for |
+|---|---|---|
+| [Jolt Physics](https://github.com/jrouwe/JoltPhysics) 5.7.0 | MIT (`Source/Jolt/LICENSE.txt`) | The car, loose props and ragdolls (above). Compiled from source. |
+| [Recast & Detour](https://github.com/recastnavigation/recastnavigation) | Zlib | Ships inside Unreal as its navmesh. Tuned in `Config/DefaultEngine.ini` (agent height 190 cm for the cops' 184 cm capsule, steps up to 40 cm for kerbs and pier steps); cops use Detour crowd steering. Walkers keep to their pavement lanes and don't need it. |
+| [Material Maker](https://github.com/RodZill4/material-maker) 1.8 | MIT | A tool, not shipped. Its graphs (`Tools/City/MaterialMaker`, from its examples) make the textures on the brick walls, the rust on corrugated iron and the worn paint; `Tools/City/street_textures.py` adds them to the city's materials. The wet setts graph (`dl_setts.ptex`) is ready but the 1.8 command line wouldn't export it: export it from the app by hand. |
+| [ACE-Step](https://github.com/ace-step/ACE-Step-1.5) 1.5 | MIT (code and weights) | A tool, not shipped: the title and opening music (`Tools/Score/make_ace_music.py`). |
+| Kokoro-82M v1.0 | Apache 2.0 | The voices (above). |
+
+[ozz-animation](https://github.com/guillaumeblanc/ozz-animation) is not used: Unreal's own animation system already
+does what ozz does (skeletal playback, blending, retargeting), so a second runtime would mean converting every skeleton
+and clip for nothing.
 
 ## Taking it toward production (what's placeholder)
 

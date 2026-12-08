@@ -1,6 +1,12 @@
 #include "DLTraffic.h"
 #include "DLCar.h"
 #include "DLWalker.h"
+#include "DLJolt.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
@@ -49,20 +55,50 @@ bool FDeadLedgerTrafficTest::RunTest(const FString& Parameters)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDeadLedgerCarTest, "DeadLedger.Car",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-// Locke's car: on full lock it never turns tighter than its wheelbase allows, never pulls more sideways than the
-// tyres hold, turns the other way in reverse, and goes straight with the wheels straight.
+// Locke's car in Jolt, on a 100 m slab: it settles on its springs, pulls away along its nose, turns right when
+// steered right, stops on the brakes, and a box dropped beside it lands on the slab.
 bool FDeadLedgerCarTest::RunTest(const FString& Parameters)
 {
-	const float Tightest = ADLCar::Wheelbase / FMath::Tan(FMath::DegreesToRadians(ADLCar::MaxSteer));
-	for (float V = 50.f; V <= ADLCar::TopSpeed; V += 50.f)
-	{
-		const float W = FMath::DegreesToRadians(ADLCar::YawRate(V, ADLCar::MaxSteer));
-		TestTrue(FString::Printf(TEXT("%.0f cm/s: no tighter than full lock"), V), V / W >= Tightest - 0.5f);
-		TestTrue(FString::Printf(TEXT("%.0f cm/s: within the tyres' grip"), V), V * W <= ADLCar::Grip + 0.5f);
-		TestTrue(FString::Printf(TEXT("%.0f cm/s: reverse turns the other way"), V), ADLCar::YawRate(-V, ADLCar::MaxSteer) < 0.f);
-	}
-	TestEqual(TEXT("wheels straight, car straight"), ADLCar::YawRate(1500.f, 0.f), 0.f);
-	TestEqual(TEXT("standing still, no turn"), ADLCar::YawRate(0.f, ADLCar::MaxSteer), 0.f);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	ON_SCOPE_EXIT { GEngine->DestroyWorldContext(World); World->DestroyWorld(false); };
+
+	AStaticMeshActor* Slab = World->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, -50.f), FRotator::ZeroRotator);
+	Slab->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Slab->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+	Slab->SetActorScale3D(FVector(100.f, 100.f, 1.f)); // top at z = 0
+	ADLCar* Car = World->SpawnActor<ADLCar>(FVector(0.f, 0.f, 20.f), FRotator::ZeroRotator);
+	UDLJolt* Jolt = UDLJolt::Get(World);
+	if (!TestNotNull(TEXT("a Jolt world"), Jolt) || !TestNotNull(TEXT("the car"), Car)) return false;
+
+	Jolt->AddCar(Car); // (BeginPlay does this in a played world)
+	FDLJoltCarState S;
+	Jolt->StepForTest(2.f);
+	TestTrue(TEXT("has a Jolt body"), Jolt->CarState(S));
+	TestTrue(FString::Printf(TEXT("settles on its wheels (z %.1f cm)"), S.Body.GetLocation().Z), FMath::Abs(S.Body.GetLocation().Z) < 25.f);
+	TestTrue(TEXT("stands still"), FMath::Abs(S.Forward) < 20.f);
+
+	for (int32 i = 0; i < 180; ++i) { Jolt->DriveCar(1.f, 0.f, 0.f, 0.f); Jolt->StepForTest(1.f / 60.f); }
+	Jolt->CarState(S);
+	TestTrue(FString::Printf(TEXT("pulls away (%.0f cm/s after 3 s)"), S.Forward), S.Forward > 800.f && S.Forward < ADLCar::TopSpeed + 300.f);
+	TestTrue(TEXT("along its nose"), S.Body.GetLocation().X > 500.f && FMath::Abs(S.Body.GetLocation().Y) < 100.f);
+	TestTrue(TEXT("the engine revs"), S.Rpm > 1000.f);
+
+	const float Yaw = S.Body.Rotator().Yaw;
+	for (int32 i = 0; i < 90; ++i) { Jolt->DriveCar(0.4f, 1.f, 0.f, 0.f); Jolt->StepForTest(1.f / 60.f); }
+	Jolt->CarState(S);
+	TestTrue(FString::Printf(TEXT("steered right, turns right (yaw %.0f -> %.0f)"), Yaw, S.Body.Rotator().Yaw), FMath::FindDeltaAngleDegrees(Yaw, S.Body.Rotator().Yaw) > 20.f);
+	TestTrue(TEXT("stays upright"), S.Body.GetRotation().GetUpVector().Z > 0.9f);
+
+	for (int32 i = 0; i < 240; ++i) { Jolt->DriveCar(0.f, 0.f, 1.f, 0.f); Jolt->StepForTest(1.f / 60.f); }
+	Jolt->CarState(S);
+	TestTrue(FString::Printf(TEXT("stops on the brakes (%.0f cm/s)"), S.Forward), FMath::Abs(S.Forward) < 30.f);
+
+	const FVector Box = Jolt->DropBoxForTest(FVector(-1500.f, 1500.f, 300.f), 2.f);
+	TestTrue(FString::Printf(TEXT("a dropped box lands on the slab (z %.1f)"), Box.Z), FMath::Abs(Box.Z - 25.f) < 5.f);
 	return true;
 }
 

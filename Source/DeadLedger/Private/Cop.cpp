@@ -1,4 +1,5 @@
 #include "Cop.h"
+#include "DLJolt.h"
 #include "CopController.h"
 #include "DLGameMode.h"
 #include "DLMannequin.h"
@@ -78,7 +79,10 @@ float ACop::TakeDamage(float Damage, const FDamageEvent& Event, AController* Eve
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		GetCharacterMovement()->DisableMovement();
-		GetMesh()->PlayAnimation(DeathAnim, /*bLooping*/ false);
+		// They go down the way they were hit (Jolt), or on the old death clip if there's no Jolt world.
+		const FVector Away = Causer ? (GetActorLocation() - Causer->GetActorLocation()).GetSafeNormal2D() : -GetActorForwardVector();
+		if (UDLJolt* Jolt = UDLJolt::Get(this)) Jolt->Ragdoll(GetMesh(), Away * 220.f + FVector(0.f, 0.f, 40.f));
+		else GetMesh()->PlayAnimation(DeathAnim, /*bLooping*/ false);
 		if (UDLFaceComponent* Face = DLMannequin::Face(GetMesh())) Face->Die();
 		SetLifeSpan(8.f); // the body stays a moment
 	}

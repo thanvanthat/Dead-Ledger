@@ -66,6 +66,7 @@ struct FDLAnimProxy : public FAnimInstanceProxy
 	float Phase = 0.f, Clock = 0.f, AimAlpha = 0.f;
 	float ActionTime = 0.f, ActionW = 0.f;
 	int32 ActionSerial = 0;
+	TArray<FTransform> Ragdoll; // component space, every mesh bone; empty unless a Jolt ragdoll holds the body
 
 private:
 	float SprintWeight() const;
@@ -104,6 +105,9 @@ public:
 	float ActionDuration = 0.f;
 	bool bActionUpper = false;
 	int32 ActionSerial = 0;
+
+	// While a downed body falls (UDLJolt), its pose: component space, one per mesh bone. Empty otherwise.
+	TArray<FTransform> RagdollPose;
 
 	// Ground speeds the walk and jog clips were authored at; play rate scales from these.
 	UPROPERTY(EditAnywhere, Category = "Locomotion") float WalkRefSpeed = 205.f; // Game Animation Sample neutral walk

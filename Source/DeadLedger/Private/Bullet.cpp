@@ -1,4 +1,5 @@
 #include "Bullet.h"
+#include "DLJolt.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -71,6 +72,8 @@ void ABullet::Hit(const FHitResult& What)
 	const bool bCounts = Shooter && Victim && (Shooter->IsPlayerControlled() || Victim == UGameplayStatics::GetPlayerPawn(this, 0));
 	SetActorLocation(What.ImpactPoint + What.ImpactNormal * 4.f);
 	Flash(0.1f, 0.08f); // the spark; before the damage, which may end the case
+	// A bin or barrels takes the hit and moves (Jolt). Harder than a real .38 would, so you see it.
+	if (UDLJolt* Jolt = UDLJolt::Get(this)) Jolt->Shove(What.GetComponent(), What.Item, What.ImpactPoint, GetActorForwardVector() * 3000.f);
 	if (bCounts)
 	{
 		UGameplayStatics::ApplyPointDamage(Victim, Damage, GetActorForwardVector(), What, Shooter->GetController(), Shooter, UDamageType::StaticClass());

@@ -58,6 +58,22 @@ def level(x, rms_db, peak_db):
 def main():
     sys.path.insert(0, ACE)
     from acestep.handler import AceStepHandler
+    import acestep.core.generation.handler.init_service_downloads as downloads
+    # ACE-Step counts its 5Hz LM (3.5 GB) as part of the main model and fetches it if missing. With thinking off it is
+    # never used, so don't let start-up download it.
+    downloads.check_main_model_exists = lambda *_: True
+    # On a 4 GB card the DiT and text encoder fill it, so ACE-Step decodes the audio on the CPU, which stalls for
+    # hours. Park them in system RAM while the VAE decodes on the GPU.
+    decode = AceStepHandler._decode_generate_music_pred_latents
+    def decode_on_gpu(self, *a, **k):
+        parked = [m for m in (getattr(self, "model", None), getattr(self, "text_encoder", None)) if isinstance(m, torch.nn.Module)]
+        for m in parked: m.to("cpu")
+        torch.cuda.empty_cache()
+        try:
+            return decode(self, *a, **k)
+        finally:
+            for m in parked: m.to("cuda")
+    AceStepHandler._decode_generate_music_pred_latents = decode_on_gpu
     h = AceStepHandler()
     msg, ok = h.initialize_service(project_root=ACE, config_path="acestep-v15-turbo", device="auto", offload_to_cpu=True)
     if not ok: sys.exit(msg)

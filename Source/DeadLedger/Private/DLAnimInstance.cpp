@@ -112,6 +112,7 @@ void FDLAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 		ActionDuration = Anim->ActionDuration;
 		bActionUpper = Anim->bActionUpper;
 	}
+	Ragdoll = Anim->RagdollPose;
 	WalkRef = Anim->WalkRefSpeed;
 	JogRef = FMath::Max(Anim->JogRefSpeed, WalkRef + 1.f);
 	bAiming = Anim->bAiming;
@@ -158,6 +159,20 @@ void FDLAnimProxy::Update(float DeltaSeconds)
 
 bool FDLAnimProxy::Evaluate(FPoseContext& Output)
 {
+	if (!Ragdoll.IsEmpty()) // Jolt has the body: show where its parts are
+	{
+		Output.ResetToRefPose();
+		FCSPose<FCompactPose> CS;
+		CS.InitPose(Output.Pose);
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		for (FCompactPoseBoneIndex Bone : Output.Pose.ForEachBoneIndex())
+		{
+			const int32 MeshIndex = Bones.MakeMeshPoseIndex(Bone).GetInt();
+			if (Ragdoll.IsValidIndex(MeshIndex)) CS.SetComponentSpaceTransform(Bone, Ragdoll[MeshIndex]);
+		}
+		FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
+		return true;
+	}
 	if (!Sets[0] || Sets[0]->Walk.Num() != 8 || Sets[1]->Walk.Num() != 8)
 	{
 		Output.ResetToRefPose();

@@ -55,6 +55,7 @@ Legend: **[code]** I can do it in the project. **[asset]** needs art, sound or a
 | 1.1 | **Done.** **[code]** Traffic reacts to your car: brakes, swerves within its lane, honks; you can't drive through it | Drive at a car: it stops or you hit its body, never pass through |
 | 1.2 | **Done.** **[code]** Pedestrians cross at corners and step back from a car | No one stands in the road; nobody is driven through |
 | 1.3 | **Done.** **[code]** Car damage you can see and hear: crunch sound, camera shake, dents in lamps only | Hitting a wall feels like a hit |
+| 1.3b | **Done.** **[code]** Real physics from Jolt: the car is a sprung four-wheel vehicle, bins and barrels can be knocked about, a downed cop falls as a ragdoll | Drive into barrels: they scatter; shoot a cop: he falls the way he was hit |
 | 1.4 | **[code]** Foot IK: feet plant on kerbs and stairs instead of floating | No floating feet on the 12 cm kerb |
 | 1.5 | **[code]** Getting in and out of the car: walk to the door, door opens, sit (now the detective just vanishes) | You see Locke get in |
 | 1.6 | **[code]** Coat tails that swing: Chaos Cloth on the coat skirts | Coats move when Locke turns and runs |
@@ -155,6 +156,6 @@ Check the licence of every file you use. Keep the licence text with it in `Sourc
 
 ## What I suggest next
 
-1. Logic and physics 1.4 to 1.7 (1.1 to 1.3 are done).
-2. Title and intro music from ACE-Step 1.5 (models downloading; the rest of the score stays as it is).
+1. Logic and physics 1.4 to 1.7 (1.1 to 1.3 and Jolt physics are done).
+2. ACE-Step for more cues: the title and opening are done; explore, tension and chase could follow as stems.
 3. Rain (3.1) and the scene-driven music (5.2): the two biggest jumps in atmosphere you'll get from code alone.

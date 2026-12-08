@@ -1,17 +1,14 @@
 // Locke's own car, parked outside Precinct 9. E gets in and out; W/S drive and brake, A/D steer, the mouse looks round.
 //
 // The detective isn't swapped for another pawn (the HUD, the police and the story all follow the detective), so
-// while driving he rides hidden inside it and his move input steers the car instead. The car is kinematic but
-// drives like one: the front wheels turn at a steering-wheel pace, the car turns about its rear axle on the circle
-// that lock gives, runs wide when the tyres can't hold the turn, pulls like a 1930s six and brakes on drums. It
-// sweeps a box ahead of itself: a glancing blow scrapes along a wall, a head-on one stops it. A real hit crunches
-// (louder the harder), shakes the camera, stops a traffic car dead and bends a lamp post over. It sits on whatever
-// ground is under it.
+// while driving he rides hidden inside it and his move input steers the car instead. Jolt drives it (UDLJolt): a
+// 1500 kg body on four sprung wheels, a 1930s six through three gears to the back axle, drum brakes. It pitches,
+// rolls, skids and bounces off walls on its own. A real hit crunches (louder the harder), shakes the camera, stops a
+// traffic car dead and bends a lamp post over.
 //
 // The model is "1930s vintage car" by NimZeWarhog (Fab, CC-BY), split by Tools/City/build_vintage_car.py into a
-// body and one wheel. The root mesh is the body's collision and stays hidden; what you see is a second copy of the
-// body that leans on the springs (nose up when you accelerate, down when you brake, out in a turn) and four wheels
-// that roll with the road, the front pair turning with the steering.
+// body and one wheel. The root mesh is the body's collision for Unreal (people, traces) and stays hidden; what you
+// see is a second copy of the body and four wheels that roll with the road, ride the springs and steer.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -54,11 +51,6 @@ public:
 	static constexpr float Wheelbase = 306.9f; // axle to axle
 	static constexpr float RearAxle = 147.9f;  // behind the middle of the car: the point a car turns about
 	static constexpr float MaxSteer = 30.f;    // degrees of lock on the front wheels
-	static constexpr float Grip = 700.f;       // cm/s/s sideways the tyres hold (0.7 g); past it the car runs wide
-
-	// Degrees a second the car turns at Speed with the front wheels at Steer degrees: a bicycle model (the rear axle
-	// rolls round a circle of radius Wheelbase / tan(Steer)), held to what the tyres can grip.
-	static float YawRate(float Speed, float Steer);
 
 protected:
 	virtual void BeginPlay() override;
@@ -74,8 +66,8 @@ protected:
 	UPROPERTY() TObjectPtr<UAudioComponent> DriveSound;
 
 private:
-	void Engine(float Throttle, float Dt);
-	void Show(float Throttle, float Turn, float Yawing, float Dt); // wheels, springs and lamps
+	void Engine(float Throttle, float JoltRpm, float Dt);
+	void Show(float Throttle, const float* WheelDrop, float Dt); // wheels and lamps
 	void Crash(const FHitResult& Hit, float Impact, const FVector& Way); // Impact: cm/s into what was hit
 	float LastCrash = -10.f;
 
@@ -87,6 +79,4 @@ private:
 	float Running = 0.f;  // fades the engine in on the key, out when you get out
 	float Spin = 0.f;     // how far the wheels have turned, degrees
 	float SteerAngle = 0.f;
-	float Pitch = 0.f, Roll = 0.f;
-	float LastSpeed = 0.f;
 };

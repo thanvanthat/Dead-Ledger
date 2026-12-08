@@ -15,7 +15,7 @@ class DEADLEDGER_API ACopController : public AAIController
 	GENERATED_BODY()
 
 public:
-	ACopController();
+	ACopController(const FObjectInitializer& Init);
 
 	UPROPERTY(EditAnywhere, Category = "Cop")
 	float SightRange = 2500.f;
