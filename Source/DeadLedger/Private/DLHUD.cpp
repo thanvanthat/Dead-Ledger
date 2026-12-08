@@ -297,6 +297,30 @@ void ADLHUD::DrawTalk(ADLGameMode* GM)
 	DrawRect(FLinearColor::Black, 0.f, 0.f, W, Bar);
 	DrawRect(FLinearColor::Black, 0.f, H - Bar, W, Bar);
 
+	if (GM->IsChoosing())
+	{
+		const TArray<FDLChoice> Options = GM->Choices();
+		TArray<float> Tall;
+		float Sum = 0.f;
+		for (const FDLChoice& C : Options)
+		{
+			float Unused = 0.f;
+			Sum += Tall.Add_GetRef(Paragraph(C.Text, 0.f, 0.f, W * 0.62f, Px(26), Paper, false, &Unused) + Px(26) * 0.7f);
+		}
+		float Y = H - Bar - Sum - 30.f * S;
+		if (UDLSettings::Get().Options.bCaptionBackground)
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), W * 0.19f - 50.f * S, Y - 14.f * S, W * 0.62f + 80.f * S, Sum + 20.f * S);
+		for (int32 i = 0; i < Options.Num(); ++i)
+		{
+			const bool bOn = i == GM->Choice;
+			if (bOn) Label(TEXT(">"), W * 0.19f - 28.f * S, Y, Px(26), Gold);
+			Paragraph(Options[i].Text, W * 0.19f, Y, W * 0.62f, Px(26), !Options[i].bOpen ? Dim : bOn ? Gold : Paper, false);
+			Y += Tall[i];
+		}
+		Label(TEXT("W / S   choose        E / A   say it"), W - 48.f * S, H - Bar * 0.5f - Px(20) * 0.6f, Px(20), Dim, 1.f);
+		return;
+	}
+
 	float Wide = 0.f;
 	const float LineH = Paragraph(Line, 0.f, 0.f, W * 0.62f, Px(28), Paper, true, &Wide);
 	const float Top = H - Bar - LineH - Px(24) * 2.2f - 20.f * S;

@@ -80,7 +80,10 @@ Legend: **[code]** I can do it in the project. **[asset]** needs art, sound or a
 | 3.4 | **[code]** Interiors with story: each searchable room tells you who lived there | Rooms aren't empty boxes |
 | 3.5 | **[code]** Time passing: the night runs from 2:13 AM to first light across the chapters, the sky with it | The sky at chapter 7 is dawn |
 
-### 4. Story and script (needs your OK: you're the author)
+### 4. Story and script: DONE
+
+All five proposals below are in `SCRIPT.md`, `DLStory.cpp` and the game, with tests (Story, Accuse, Heat).
+The text below is kept as the reasoning behind them.
 
 The script is strong: the dialogue is sharp, every clue is fair, and the twist (the narrator is the killer) earns
 itself. What keeps it from top-tier:
@@ -153,6 +156,5 @@ Check the licence of every file you use. Keep the licence text with it in `Sourc
 ## What I suggest next
 
 1. Logic and physics 1.4 to 1.7 (1.1 to 1.3 are done).
-2. Your answer on the script proposals in section 4. Once you approve them, I'll write them into `SCRIPT.md`
-   and `DLStory.cpp`, with tests.
+2. Title and intro music from ACE-Step 1.5 (models downloading; the rest of the score stays as it is).
 3. Rain (3.1) and the scene-driven music (5.2): the two biggest jumps in atmosphere you'll get from code alone.

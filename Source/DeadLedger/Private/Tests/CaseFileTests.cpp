@@ -120,6 +120,39 @@ bool FDeadLedgerStoryTest::RunTest(const FString& Parameters)
 	for (const FDLTape& Tape : DLStory::Tapes()) Voiced(Tape.Id.ToString());
 	for (const FDLCast& Who : DLStory::Cast()) Voiced(TEXT("nothing_") + Who.Id.ToString());
 
+	// Locke's choices: always one he can make, every line voiced, every slip a said clue that some choice gives.
+	for (const FDLTalk& K : DLStory::Talks())
+	{
+		const TArray<const FDLAsk*> Asks = DLStory::AsksFor(K.Id);
+		if (Asks.Num()) TestTrue(K.Id.ToString() + TEXT(" always has a choice open"), Asks.ContainsByPredicate([](const FDLAsk* A) { return A->Shows.IsNone(); }));
+		for (int32 n = 0; n < Asks.Num(); ++n)
+		{
+			const FString Key = FString::Printf(TEXT("%s_ask%d"), *K.Id.ToString(), n);
+			Voiced(Key + TEXT("_0"));
+			Voiced(Key + TEXT("_0_slim"));
+			for (int32 i = 0; i < Asks[n]->Reply.Num(); ++i) Voiced(FString::Printf(TEXT("%s_%d"), *Key, i + 1));
+			if (const FDLClue* Shown = DLStory::Clue(Asks[n]->Shows))
+				TestTrue(Key + TEXT(" shows something you can have by then"), !Shown->bSaid && Shown->Chapter <= K.FromChapter);
+			else TestTrue(Key + TEXT(" shows a real clue"), Asks[n]->Shows.IsNone());
+			if (Asks[n]->Kind == EDLAsk::Answer) TestFalse(Key + TEXT(": an answer never shuts anyone up"), Asks[n]->bShut);
+		}
+	}
+	for (const FDLAsk& A : DLStory::Asks())
+	{
+		TestTrue(TEXT("an ask belongs to a talk"), DLStory::Talks().ContainsByPredicate([&A](const FDLTalk& K) { return K.Id == A.Talk; }));
+		const FDLClue* Slip = DLStory::Clue(A.Gives);
+		if (!A.Gives.IsNone() && A.Gives != TEXT("confess")) TestTrue(TEXT("a slip is a said clue: ") + A.Gives.ToString(), Slip && Slip->bSaid);
+	}
+	for (const FDLClue& C : DLStory::Clues())
+		if (C.bSaid) TestTrue(C.Id.ToString() + TEXT(" can be said"), DLStory::Asks().ContainsByPredicate([&C](const FDLAsk& A) { return A.Gives == C.Id; }));
+
+	// The coroner is a trap: enough to arrest him, until you find where he really was.
+	FCaseFile Pell;
+	for (const FName Id : { FName("gate_log"), FName("marla_gate"), FName("pell_envelope") }) Pell.Collect(Id, DLStory::Clue(Id)->Against, DLStory::Clue(Id)->Weight);
+	TestEqual(TEXT("Pell can be arrested, wrongly"), Pell.Accuse("pell", "ashby"), EAccuseResult::Wrong);
+	Pell.Collect("pell_away", DLStory::Clue("pell_away")->Against, DLStory::Clue("pell_away")->Weight);
+	TestEqual(TEXT("then he's cleared"), Pell.Accuse("pell", "ashby"), EAccuseResult::NeedMoreEvidence);
+
 	for (const FDLSupply& Supply : DLStory::Supplies()) TestTrue(TEXT("a supply is an item"), DLStory::Item(Supply.Item) != nullptr);
 
 	// The clues the story makes you find are enough to hold the killer, and the traps alone never are.
@@ -172,6 +205,12 @@ bool FDeadLedgerHeatTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("clamped at max"), Heat.Value, FHeat::Max);
 	Heat.Tick(1000.f, false);
 	TestEqual(TEXT("clamped at zero"), Heat.Value, 0.f);
+
+	// From chapter 5 your face is in the paper: a cop who looks for four seconds is enough.
+	for (int32 i = 0; i < 40; ++i) Heat.Tick(0.1f, true, /*bRecognised*/ true);
+	TestFalse(TEXT("four seconds seen: not yet"), Heat.IsWanted());
+	for (int32 i = 0; i < 3; ++i) Heat.Tick(0.1f, true, true);
+	TestTrue(TEXT("a moment longer: wanted"), Heat.IsWanted());
 	return true;
 }
 

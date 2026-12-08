@@ -8,6 +8,9 @@
 class ADLCinematic;
 class ASuspect;
 struct FDLTalk;
+struct FDLAsk;
+
+struct FDLChoice { FString Text; bool bOpen; }; // one of Locke's choices in a talk; shut: he lacks the evidence
 
 enum class ECaseState : uint8 { Playing, Solved, Failed };
 
@@ -77,11 +80,17 @@ public:
 	void ShowMessage(const FString& Text, float Seconds = 6.f);
 	void EndCase(bool bSolved, const FString& Reason);
 
-	// Conversations.
+	// Conversations. After the lines, Locke chooses how to go on (DLStory::Asks).
 	void StartTalk(ASuspect* With);
 	void NextLine();
 	FString TalkSpeaker() const;
 	FString TalkText() const;
+	bool IsChoosing() const { return bChoosing; }
+	TArray<FDLChoice> Choices() const;
+	int32 Choice = 0;
+	void MoveChoice(int32 By);
+	void Choose();
+	FString Ending(bool bConfessed) const; // the arrest or the confession, with what Locke told Inez
 
 	static bool HasSave();
 	static void DeleteSave();
@@ -92,14 +101,19 @@ public:
 private:
 	void Populate();               // whoever and whatever this chapter adds to the city
 	void AdvanceChapter();
-	float SayLine(const FDLTalk& Said, int32 Line) const; // its length
+	float SayLine(const FString& Key, FName Who, const TCHAR* Text) const; // its length
 	void PlayLine();
+	void FinishTalk();
 	void Save() const;
 	bool Restore();
 	void GiveControl(bool bGive);
 	APawn* Detective() const;
 
 	const FDLTalk* Talk = nullptr;
+	const FDLAsk* Asked = nullptr;  // what Locke chose, once he has
+	bool bChoosing = false;
+	struct FSpoken { const TCHAR* Who; const TCHAR* Text; FString Key; };
+	TArray<FSpoken> Spoken;          // playing now: the talk's lines, then Locke's choice and the reply
 	int32 TalkLine = 0;
 	TWeakObjectPtr<ASuspect> TalkWith;
 

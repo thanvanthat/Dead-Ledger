@@ -1,6 +1,7 @@
 """Step 2 of the people pipeline: heads, hair, hats, clothes and skin paint for the cast (numpy + scipy).
 
-  py build_people.py <work folder>      (after export_base.py, before import_people.py)
+  py build_people.py <work folder> [Name ...]   (after export_base.py, before import_people.py)
+  With names: only those heads, nothing else (then import_people.py <work folder> <Name> adds one head).
 
 Everything here is made from Epic's neutral base face and mannequin bodies. The cast are fictional
 archetypes, not anyone real. Units are cm; +Z up, +Y is the way the face looks, +X is the left hand.
@@ -414,6 +415,9 @@ CAST = {
     # a docker sleeping rough: nobody in the case
     "Docker": dict(shape=dict(jaw=.02, cheek=-.03, nose=.3, nose_w=.1, brow=.2, gaunt=.6, chin=.2, long=.1, neck=.0),
                    skin=(188, 142, 120), lips=(146, 96, 88), hair=(120, 114, 106), beard=.95, tash=.9, blush=1.2, bags=.6, lines=.6, brow_t=.5, arch=.3, iris=(90, 100, 104), hat="beanie"),
+    # the city coroner: older, tired, clean-shaven, grey; a grey coat like the gentleman everyone describes
+    "Pell": dict(shape=dict(jaw=-.02, cheek=-.04, nose=.28, nose_w=.02, brow=.22, gaunt=.4, chin=.05, long=.25, neck=.04),
+                 skin=(204, 170, 152), lips=(150, 104, 98), hair=(150, 146, 140), beard=.08, tash=.0, blush=.9, bags=.7, lines=.7, brow_t=.5, arch=.3, iris=(110, 116, 112), hat="slick"),
     "CopA": dict(shape=dict(jaw=.08, cheek=.0, nose=.1, brow=.15, chin=.15, neck=.10),
                  skin=(202, 158, 134), lips=(164, 104, 94), hair=(52, 36, 24), beard=.22, tash=.2, bags=.15, iris=(72, 88, 104), hat="cap"),
     "CopB": dict(shape=dict(jaw=.02, cheek=.05, nose=.2, nose_w=.12, brow=.1, lips=.1, long=.2, neck=.06),
@@ -651,8 +655,12 @@ def clothes(who, name, coat_hem, belt=True, tie=True, badge=False, snug=0.0):
     mesh.save("Body_" + name)
 
 
+ONLY = sys.argv[2:]
 for name, k in CAST.items():
-    build_head(name, k)
+    if not ONLY or name in ONLY:
+        build_head(name, k)
+if ONLY:
+    sys.exit(0)
 clothes("manny", "CoatBroad", 56)
 clothes("quinn", "CoatSlim", 54, snug=1.2, tie=False)
 clothes("manny", "Uniform", 84, badge=True)

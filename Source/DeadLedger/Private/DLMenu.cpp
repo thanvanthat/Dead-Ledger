@@ -383,6 +383,15 @@ void ADLHUD::MenuInput(EDLMenuInput In)
 	{
 		const bool bGo = In == EDLMenuInput::Accept || In == EDLMenuInput::Click || In == EDLMenuInput::TabNext;
 		if (GM->Phase == EDLPhase::Scene) { if (bGo || In == EDLMenuInput::Back || In == EDLMenuInput::Pause) GM->EndScene(); }
+		else if (GM->IsChoosing()) // Locke's choice: W/S or the D-pad, then E / A
+		{
+			if (In == EDLMenuInput::Up || In == EDLMenuInput::Down)
+			{
+				GM->MoveChoice(In == EDLMenuInput::Up ? -1 : 1);
+				UiSound(this, TEXT("UI_Move"));
+			}
+			else if (bGo && GetWorld()->GetTimeSeconds() - TalkSince > 0.4f) GM->Choose();
+		}
 		else if (bGo && GetWorld()->GetTimeSeconds() - TalkSince > 0.4f) GM->NextLine();
 		return;
 	}

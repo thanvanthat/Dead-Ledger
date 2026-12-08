@@ -88,19 +88,21 @@ inline int32 NextTape(TConstArrayView<int32> Chapters, TConstArrayView<bool> Rec
 	return INDEX_NONE;
 }
 
-// Police attention. Gunfire raises it; it cools off while no cop can see you.
+// Police attention. Gunfire raises it; it cools off while no cop can see you. Once your face is in the
+// paper (bRecognised), a cop who sees you warms it up too: about four seconds in plain sight and you're wanted.
 struct FHeat
 {
 	static constexpr float Max = 100.f;
 	static constexpr float WantedAt = 50.f;
 	static constexpr float DecayPerSecond = 4.f;
+	static constexpr float RecognisedPerSecond = 12.f;
 
 	float Value = 0.f;
 
 	void Add(float Amount) { Value = FMath::Clamp(Value + Amount, 0.f, Max); }
-	void Tick(float DeltaSeconds, bool bSeenByPolice)
+	void Tick(float DeltaSeconds, bool bSeenByPolice, bool bRecognised = false)
 	{
-		if (!bSeenByPolice) Add(-DecayPerSecond * DeltaSeconds);
+		Add((bSeenByPolice ? (bRecognised ? RecognisedPerSecond : 0.f) : -DecayPerSecond) * DeltaSeconds);
 	}
 	bool IsWanted() const { return Value >= WantedAt; }
 };

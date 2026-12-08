@@ -233,7 +233,7 @@ void ADLGameMode::Populate()
 	};
 	for (const FDLClue& C : DLStory::Clues())
 	{
-		if (C.Chapter <= Chapter && !Knows(C.Id) && !Here.Contains(C.Id)) Lay(C.Id, INDEX_NONE, C.At);
+		if (!C.bSaid && C.Chapter <= Chapter && !Knows(C.Id) && !Here.Contains(C.Id)) Lay(C.Id, INDEX_NONE, C.At);
 	}
 	for (int32 i = 0; i < DLStory::Supplies().Num(); ++i)
 	{
@@ -306,6 +306,9 @@ void ADLGameMode::EndScene()
 	if (UDLAudio* Audio = Sound(this)) Audio->Hush();
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) PC->SetViewTarget(PC->GetPawn());
 	ChapterCardUntil = GetWorld()->GetTimeSeconds() + 6.f;
+	if (Chapter == 5)
+		ShowMessage(TEXT("The Courier's early edition is on every corner: THE AUDITOR WAS ONE OF OURS, SAYS LT. COLE.\n"
+			"Every cop has your face now. Don't let one look at you for long."), 9.f);
 	if (Chapter == 6)
 	{
 		Heat.Add(FHeat::Max);
@@ -326,7 +329,7 @@ void ADLGameMode::Tick(float DeltaSeconds)
 	if (Phase == EDLPhase::Scene && Cinematic && Cinematic->GetTime() >= Cinematic->GetSceneLength()) EndScene();
 	if (IsPlaying())
 	{
-		Heat.Tick(DeltaSeconds, bSeenThisFrame);
+		Heat.Tick(DeltaSeconds, bSeenThisFrame, /*bRecognised*/ Chapter >= 5); // from chapter 5 your face is in the paper
 
 		// The Night Caller, from chapter 3.
 		if (IsOnAir())
@@ -491,12 +494,17 @@ void ADLGameMode::StartTalk(ASuspect* With)
 {
 	const FDLTalk* Next = With ? DLStory::TalkFor(With->SuspectId, Chapter) : nullptr;
 	if (!IsPlaying() || !Next) return;
+	if (Knows(*FString::Printf(TEXT("shut_%s_%d"), *With->SuspectId.ToString(), Chapter))) // asked the wrong way this chapter
+	{
+		ShowMessage(FString::Printf(TEXT("%s has nothing more to say to you for now."), *With->DisplayName), 4.f);
+		return;
+	}
 	if (Knows(Next->Id)) // said already: just the last thing they said
 	{
 		for (int32 i = Next->Lines.Num() - 1; i >= 0; --i)
 		{
 			if (FName(Next->Lines[i].Who) != With->SuspectId) continue;
-			const float Seconds = SayLine(*Next, i);
+			const float Seconds = SayLine(FString::Printf(TEXT("%s_%d"), *Next->Id.ToString(), i), With->SuspectId, Next->Lines[i].Text);
 			With->Speak(Seconds);
 			ShowMessage(FString::Printf(TEXT("%s: \"%s\""), *With->DisplayName, Next->Lines[i].Text), FMath::Max(5.f, Seconds + 1.f));
 			break;
@@ -506,6 +514,10 @@ void ADLGameMode::StartTalk(ASuspect* With)
 	Talk = Next;
 	TalkWith = With;
 	TalkLine = 0;
+	Asked = nullptr;
+	bChoosing = false;
+	Spoken.Reset();
+	for (int32 i = 0; i < Next->Lines.Num(); ++i) Spoken.Add({ Next->Lines[i].Who, Next->Lines[i].Text, FString::Printf(TEXT("%s_%d"), *Next->Id.ToString(), i) });
 	Phase = EDLPhase::Talk;
 	MessageUntil = 0.f;
 	GiveControl(false);
@@ -519,23 +531,22 @@ void ADLGameMode::StartTalk(ASuspect* With)
 	PlayLine();
 }
 
-float ADLGameMode::SayLine(const FDLTalk& Said, int32 Line) const
+float ADLGameMode::SayLine(const FString& Key, FName Who, const TCHAR* Text) const
 {
-	const FDLLine& L = Said.Lines[Line];
 	// Locke has two voices, one for each body you can pick.
-	const bool bSlim = FName(L.Who) == TEXT("locke") && UDLSettings::Get().Options.BodyType == 1;
+	const bool bSlim = Who == TEXT("locke") && UDLSettings::Get().Options.BodyType == 1;
 	UDLAudio* Audio = Sound(this);
-	const float Seconds = Audio ? Audio->Say(FString::Printf(TEXT("%s_%d%s"), *Said.Id.ToString(), Line, bSlim ? TEXT("_slim") : TEXT(""))) : 0.f;
-	return Seconds > 0.f ? Seconds : FMath::Clamp(FCString::Strlen(L.Text) / 15.f, 1.5f, 9.f); // about speaking speed
+	const float Seconds = Audio ? Audio->Say(bSlim ? Key + TEXT("_slim") : Key) : 0.f;
+	return Seconds > 0.f ? Seconds : FMath::Clamp(FCString::Strlen(Text) / 15.f, 1.5f, 9.f); // about speaking speed
 }
 
 void ADLGameMode::PlayLine()
 {
-	const FDLLine& L = Talk->Lines[TalkLine];
+	const FSpoken& L = Spoken[TalkLine];
 	const bool bLocke = FName(L.Who) == TEXT("locke");
 	ADLCharacter* Who = Cast<ADLCharacter>(Detective());
 	if (!Who || !TalkWith.IsValid()) return;
-	const float Seconds = SayLine(*Talk, TalkLine);
+	const float Seconds = SayLine(L.Key, FName(L.Who), L.Text);
 	if (bLocke) Who->Speak(Seconds);
 	else TalkWith->Speak(Seconds);
 	Cinematic->FrameTalk(bLocke ? (AActor*)Who : TalkWith.Get(), bLocke ? TalkWith.Get() : (AActor*)Who);
@@ -543,37 +554,110 @@ void ADLGameMode::PlayLine()
 
 void ADLGameMode::NextLine()
 {
-	if (Phase != EDLPhase::Talk) return;
-	if (Talk && TalkWith.IsValid() && ++TalkLine < Talk->Lines.Num())
+	if (Phase != EDLPhase::Talk || bChoosing) return;
+	if (Talk && TalkWith.IsValid() && ++TalkLine < Spoken.Num())
 	{
 		PlayLine();
 		return;
 	}
+	if (Talk && TalkWith.IsValid() && !Asked && DLStory::AsksFor(Talk->Id).Num() > 0)
+	{
+		bChoosing = true;
+		Choice = -1;
+		MoveChoice(1); // the first one Locke can say
+		return;
+	}
+	FinishTalk();
+}
+
+TArray<FDLChoice> ADLGameMode::Choices() const
+{
+	TArray<FDLChoice> Out;
+	if (!Talk) return Out;
+	for (const FDLAsk* A : DLStory::AsksFor(Talk->Id))
+	{
+		const bool bOpen = A->Shows.IsNone() || Knows(A->Shows);
+		const FDLClue* Shown = DLStory::Clue(A->Shows);
+		const FString Text = bOpen ? FString(A->Say) : FString::Printf(TEXT("(you'd need: %s)"), Shown ? Shown->Name : TEXT("evidence"));
+		const FString Label = DLStory::AskLabel(A->Kind);
+		Out.Add({ Label.IsEmpty() ? Text : Label + TEXT(":  ") + Text, bOpen });
+	}
+	return Out;
+}
+
+void ADLGameMode::MoveChoice(int32 By)
+{
+	const TArray<FDLChoice> All = Choices();
+	for (int32 Step = 0; Step < All.Num(); ++Step)
+	{
+		Choice = ((Choice + By) % All.Num() + All.Num()) % All.Num();
+		if (All[Choice].bOpen) return;
+	}
+}
+
+void ADLGameMode::Choose()
+{
+	if (!bChoosing || !Talk || !TalkWith.IsValid()) return;
+	const TArray<const FDLAsk*> Options = DLStory::AsksFor(Talk->Id);
+	if (!Options.IsValidIndex(Choice) || !Choices()[Choice].bOpen) return;
+	bChoosing = false;
+	Asked = Options[Choice];
+	const FString Key = FString::Printf(TEXT("%s_ask%d"), *Talk->Id.ToString(), Choice);
+	Spoken.Reset();
+	Spoken.Add({ TEXT("locke"), Asked->Say, Key + TEXT("_0") });
+	for (int32 i = 0; i < Asked->Reply.Num(); ++i) Spoken.Add({ Asked->Reply[i].Who, Asked->Reply[i].Text, FString::Printf(TEXT("%s_%d"), *Key, i + 1) });
+	TalkLine = 0;
+	PlayLine();
+}
+
+void ADLGameMode::FinishTalk()
+{
 	Phase = EDLPhase::Playing;
 	GiveControl(true);
 	Cinematic->Orbit();
 	if (UDLAudio* Audio = Sound(this)) Audio->Hush();
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) PC->SetViewTarget(PC->GetPawn());
-	if (const FDLTalk* Said = Talk)
+	const FDLTalk* Done = Talk;
+	const FDLAsk* A = Asked;
+	const ASuspect* With = TalkWith.Get();
+	Talk = nullptr;
+	Asked = nullptr;
+	bChoosing = false;
+	if (!Done) return;
+	if (A) Learn(*FString::Printf(TEXT("%s_%d"), *Done->Id.ToString(), DLStory::AsksFor(Done->Id).IndexOfByKey(A))); // the story remembers what Locke said
+	if (A && A->Gives == TEXT("confess"))
 	{
-		Talk = nullptr;
-		if (Said->Id == TEXT("talk_ashby_7"))
-			ShowMessage(TEXT("Arrest Dr. Ashby (F), or use the gun and balance the book.\nAn arrest needs three pieces of evidence. Two clues together can make one: open your satchel (I)."), 14.f);
-		Learn(Said->Id);
+		Learn(Done->Id);
+		EndCase(true, Ending(true));
+		return;
 	}
+	if (const FDLClue* Slip = A ? DLStory::Clue(A->Gives) : nullptr)
+	{
+		if (UDLAudio* Audio = Sound(this)) Audio->Stinger(TEXT("STG_Clue"));
+		ShowMessage(FString::Printf(TEXT("NOTED: %s\n%s"), Slip->Name, Slip->Text), 10.f);
+		Learn(Slip->Id, Slip->Against, Slip->Weight);
+	}
+	else if (A && A->bShut && With)
+	{
+		Learn(*FString::Printf(TEXT("shut_%s_%d"), *With->SuspectId.ToString(), Chapter));
+		ShowMessage(FString::Printf(TEXT("Wrong way in. %s has nothing more to say to you for now."), *With->DisplayName), 6.f);
+	}
+	if (Done->Id == TEXT("talk_ashby_7"))
+		ShowMessage(TEXT("Arrest Dr. Ashby (F), or use the gun and balance the book.\nAn arrest needs three pieces of evidence. Two clues together can make one: open your satchel (I)."), 14.f);
+	Learn(Done->Id);
 }
 
 FString ADLGameMode::TalkSpeaker() const
 {
-	if (!Talk || !Talk->Lines.IsValidIndex(TalkLine)) return FString();
-	const FName Who(Talk->Lines[TalkLine].Who);
+	if (!Talk || !Spoken.IsValidIndex(TalkLine)) return FString();
+	const FName Who(Spoken[TalkLine].Who);
 	const FDLCast* C = DLStory::Cast().FindByPredicate([Who](const FDLCast& X) { return X.Id == Who; });
 	return C ? C->Name : TEXT("Rowan Locke");
 }
 
 FString ADLGameMode::TalkText() const
 {
-	return Talk && Talk->Lines.IsValidIndex(TalkLine) ? Talk->Lines[TalkLine].Text : FString();
+	return Talk && Spoken.IsValidIndex(TalkLine) ? Spoken[TalkLine].Text : FString();
 }
 
 // ---------------------------------------------------------------- endings
@@ -591,11 +675,26 @@ void ADLGameMode::Accuse(FName SuspectId, const FString& Name)
 		EndCase(false, FString::Printf(TEXT("You arrested %s.\nAt dawn a white card comes to your door, ruled twice in red. The seventh account is closed."), *Name));
 		break;
 	case EAccuseResult::Solved:
-		EndCase(true, TEXT("Dr. Julian Ashby is led away in irons, with the last page of the book still blank.\n"
-			"He talks. He has always wanted somebody to read it. Tomas Reyes walks out on a Sunday, and his sister is at the gate.\n"
-			"At the hearing Rowan Locke is asked whose name is under Tomas's on the confession. \"Mine,\" says Locke, and begins to pay."));
+		EndCase(true, Ending(false));
 		break;
 	}
+}
+
+FString ADLGameMode::Ending(bool bConfessed) const
+{
+	// What Locke told Inez on Gaslight Row comes back at the prison gate.
+	const int32 Answer = Knows(TEXT("talk_inez_3_0")) ? 0 : Knows(TEXT("talk_inez_3_1")) ? 1 : 2;
+	if (bConfessed)
+	{
+		static const TCHAR* Inez[] = { TEXT("Every Sunday after that, Inez writes to Locke in prison."), TEXT("Inez sends Locke one letter. It says thank you, and nothing else."), TEXT("Inez never writes. Locke doesn't blame her.") };
+		return FString::Printf(TEXT("At seven Rowan Locke walks into Precinct 9 and writes it out longhand: the nineteen hours, the confession, the name under Tomas's. With Cole's tape it is enough.\n"
+			"Tomas Reyes walks out on a Sunday. %s\n"
+			"Dr. Julian Ashby is never charged. The cards stop coming. Somewhere a book has its last page filled in, in a neat hand."), Inez[Answer]);
+	}
+	static const TCHAR* Inez[] = { TEXT("She crosses the road to shake Locke's hand."), TEXT("She looks at Locke a long time, and says nothing."), TEXT("She doesn't look at Locke at all.") };
+	return FString::Printf(TEXT("Dr. Julian Ashby is led away in irons, with the last page of the book still blank.\n"
+		"He talks. He has always wanted somebody to read it. Tomas Reyes walks out on a Sunday, and his sister is at the gate. %s\n"
+		"At the hearing Rowan Locke is asked whose name is under Tomas's on the confession. \"Mine,\" says Locke, and begins to pay."), Inez[Answer]);
 }
 
 void ADLGameMode::EndCase(bool bSolved, const FString& Reason)

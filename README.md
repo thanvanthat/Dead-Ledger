@@ -188,6 +188,7 @@ Tests (six: accuse, broadcast, heat, music, satchel, story). The story test fail
 | Fire revolver | Left mouse | RT |
 | Examine / question / record radio / open a door / search / get in or out of the car | E | X / Square |
 | Drive (in the car) | W / S throttle and brake, A / D steer, mouse looks | Left stick |
+| In a talk: pick press / sympathise / show, then say it | W / S, then E | Stick or D-pad, then A |
 | Arrest | F | Y / Triangle |
 | Reload | R | RB |
 | Torch / lens / field dressing | L / V / H | D-pad down / up / left |
@@ -289,11 +290,11 @@ The real recordings are the *Essential Ambience* pack (`SourceArt/EssentialAmbie
 
 ### Voices
 
-Every spoken line is a recording: 147 files, about 11 minutes, in `Audio/Voice`. `Tools/Voice/make_voices.py` reads the
+Every spoken line is a recording: 297 files, about 22 minutes, in `Audio/Voice`. `Tools/Voice/make_voices.py` reads the
 lines out of `DLStory.cpp` and `DLIntro.cpp`, speaks them with **Kokoro-82M v1.0** (free, Apache 2.0, runs offline on the CPU)
 and masters them. Nobody real is imitated: each voice is a blend of the model's stock voices.
 
-- Ashby (also the narrator), Cole, Marla, Eddie, Inez, Victor, the police radio and the cops each have their own voice.
+- Ashby (also the narrator), Cole, Marla, Eddie, Inez, Pell, Victor, the police radio and the cops each have their own voice.
   Locke has two, one for each body in Customize (`_slim`).
 - Every file is -19 LUFS with peaks under -1.5 dB. Talks carry the echo of where they happen. Victor sounds like a worn tape
   over the air, and the fake tape sounds too clean.
@@ -324,10 +325,18 @@ downloads came without licence files.
 **Loop:** search a scene → talk to people → work the cipher and put clues together in the satchel → follow it across the
 city on foot, by car or by cab, searching the buildings on the way → record the Night Caller at a green radio box within 45 s → make your one arrest.
 
-An arrest needs **3 net evidence** on one suspect.
+An arrest needs **3 net evidence** on one suspect. The coroner, Dr. Pell, looks guilty early and is cleared in chapter 4.
+
+**Talks:** after the lines, choose **press**, **sympathise** or **show evidence** (W / S, then E). The right way in
+gets a slip, which goes in the satchel as evidence; the wrong way shuts the witness up for the chapter. Some choices
+have no right answer: what Locke tells Inez in chapter 3 comes back in the ending.
+
+**Endings:** arrest Ashby with the evidence · confess your own part in the Reyes case at the last talk · shoot him ·
+arrest the wrong person.
 
 **Heat:** each shot +30, hitting a cop +15, killing one maxes it. At 50 you are **Wanted** and
-the crooked cops hunt you. Heat cools 4/s only while no cop can see you. In chapter 6 the whole force is told to look for you.
+the crooked cops hunt you. Heat cools 4/s only while no cop can see you. From chapter 5, when Cole has told the Courier you are the Auditor, a cop who keeps you in sight for about 4 s
+recognises you and you are Wanted. In chapter 6 the whole force is told to look for you.
 
 **Lose conditions:** wrong arrest · shooting a suspect · dying. You go back to the last thing you found.
 
@@ -372,7 +381,8 @@ VO and level art come from a team or a store. In priority order:
    (see the `unreal-enhanced-input` skill).
 4. **Cop AI.** Port `CopController` to a Behavior Tree or StateTree with EQS cover once they need
    flanking or radio calls (see the `unreal-behavior-trees` skill).
-5. **Dialogue and UI.** Talks are read in order: add choices (`dialogue-systems` skill).
+5. **Dialogue and UI.** Talks have press / sympathise / show choices, kept as data in `DLStory::Asks`. Move them to
+   Ink or Yarn if the branching grows (`dialogue-systems` skill).
 6. **Audio.** The score is synthesized: have a composer re-record it with live strings and brass
    (the cue list and structure above are the brief), replace the computer voices with actors, and move the mix
    to MetaSounds or Wwise/FMOD.

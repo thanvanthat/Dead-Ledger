@@ -1,8 +1,9 @@
 """Step 3 of the people pipeline: turns build_people.py's output into /Game/People assets.
 
-  UnrealEditor-Cmd DeadLedger.uproject -run=pythonscript -script="<project>/Tools/People/import_people.py <work folder>"
+  UnrealEditor-Cmd DeadLedger.uproject -run=pythonscript -script="<project>/Tools/People/import_people.py <work folder> [Name]"
       -EnablePlugins=MetaHumanCharacter,GeometryScripting -unattended -nullrhi
 Delete Content/People first; this makes it from scratch. The plugins are only needed here, not by the game.
+With a Name: adds that one head to the /Game/People that's there, on its materials.
 """
 import glob, json, os, sys
 import unreal
@@ -10,13 +11,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fabric, outfit
 
 WORK, ROOT = sys.argv[1], "/Game/People"
+ONLY = sys.argv[2] if len(sys.argv) > 2 else None
 lib, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 P = unreal.MaterialProperty
 GS = unreal
 
 # The game's classes hold on to these assets, so they can't be replaced while the project is running.
-assert not lib.does_directory_exist(ROOT) or not lib.list_assets(ROOT), "delete Content/People first, then run this"
+assert ONLY or not lib.does_directory_exist(ROOT) or not lib.list_assets(ROOT), "delete Content/People first, then run this"
 
 
 def log(m):
@@ -103,7 +105,8 @@ def instance(name, parent, color=None, param="Color", textures=None):
 
 # Painted skins and eyes.
 tasks = []
-for f in [f for f in glob.glob(WORK + "/T_*.png") if not f.endswith("_N.png")]:  # the fabric normal maps come in below
+pngs = [f"{WORK}/T_Skin_{ONLY}.png", f"{WORK}/T_Eye_{ONLY}.png"] if ONLY else [f for f in glob.glob(WORK + "/T_*.png") if not f.endswith("_N.png")]  # the fabric normal maps come in below
+for f in pngs:
     t = unreal.AssetImportTask()
     t.filename, t.destination_path, t.automated, t.replace_existing, t.save = f, ROOT + "/Textures", True, True, False
     tasks.append(t)
@@ -111,25 +114,28 @@ tools.import_asset_tasks(tasks)
 tex = {os.path.basename(t.filename)[:-4]: unreal.load_asset(f"{ROOT}/Textures/{os.path.basename(t.filename)[:-4]}") for t in tasks}
 for t in tex.values():
     t.set_editor_property("never_stream", True)  # headless builds have no texel density, so streaming would pick a blurry mip
-micro = lib.duplicate_loaded_asset(unreal.load_asset("/MetaHumanCharacter/Lookdev_UHM/Skin/Textures/T_SkinMicroNormal"), ROOT + "/Textures/T_SkinMicroNormal")
-log(f"{len(tex)} textures, micro normal {micro is not None}")
+if ONLY:  # one more head, on the materials already there
+    M_SKIN, M_EYE, M_HAIR, M_FELT, M_LEATHER, M_METAL, M_TEETH = (unreal.load_asset(f"{ROOT}/Materials/{n}") for n in ("M_Skin", "M_Eye", "M_Hair", "M_Felt", "M_Leather", "M_Metal", "M_Teeth"))
+else:
+    micro = lib.duplicate_loaded_asset(unreal.load_asset("/MetaHumanCharacter/Lookdev_UHM/Skin/Textures/T_SkinMicroNormal"), ROOT + "/Textures/T_SkinMicroNormal")
+    log(f"{len(tex)} textures, micro normal {micro is not None}")
 
-M_SKIN = textured("M_Skin", "Skin", tex["T_Skin_Detective"], skin=True, micro=micro)
-M_EYE = textured("M_Eye", "Eye", tex["T_Eye_Detective"], roughness=0.07)
-M_HAIR = flat_master("M_Hair", "Color", (0.03, 0.02, 0.015), 0.68, grain=0.55, scale=3.0, skinned=False, stretch=(0.25, 1, 2.2))
-M_FELT = flat_master("M_Felt", "Color", (0.03, 0.03, 0.03), 0.9, grain=0.25, scale=1.2, skinned=False)
-# Clothes: wool and cotton on a twill weave and soft wrinkles (make_fabric.py writes the maps into the work folder).
-weave, folds = fabric.import_maps(WORK, ROOT + "/Textures")
-M_COAT = fabric.build("M_Wool", ROOT + "/Materials", "Paint Tint", (0.06, 0.05, 0.04), 0.82, weave, folds)
-M_CLOTH = fabric.build("M_Cotton", ROOT + "/Materials", "Color", (0.02, 0.02, 0.024), 0.88, weave, folds)
-M_LEATHER = flat_master("M_Leather", "Color", (0.012, 0.009, 0.007), 0.36, grain=0.3, scale=0.7)
-teeth = lib.duplicate_loaded_asset(unreal.load_asset("/MetaHumanCharacter/Lookdev_UHM/Teeth/Textures/T_Teeth_BaseColor"), ROOT + "/Textures/T_Teeth")
-teeth.set_editor_property("max_texture_size", 512)
-teeth.set_editor_property("never_stream", True)
-M_TEETH = textured("M_Teeth", "Teeth", teeth, roughness=0.4, dim=0.45)  # the mouth shades them
-M_METAL = flat_master("M_Metal", "Color", (0.65, 0.52, 0.22), 0.3, metallic=1.0, grain=0.1)
-HAIR = {"Detective": (.022, .014, .010), "Marla": (.085, .020, .010), "Cole": (.17, .16, .15), "Eddie": (.012, .010, .009), "Docker": (.15, .14, .13), "CopA": (.045, .028, .018), "CopB": (.014, .011, .009), "Ashby": (.055, .032, .018), "Inez": (.014, .009, .007)}
-HAT = {"Detective": (.030, .026, .022), "Marla": (.02, .02, .02), "Cole": (.02, .02, .02), "Eddie": (.045, .050, .060), "Docker": (.060, .030, .022), "CopA": (.010, .014, .040), "CopB": (.010, .014, .040), "Ashby": (.02, .02, .02), "Inez": (.02, .02, .02)}
+    M_SKIN = textured("M_Skin", "Skin", tex["T_Skin_Detective"], skin=True, micro=micro)
+    M_EYE = textured("M_Eye", "Eye", tex["T_Eye_Detective"], roughness=0.07)
+    M_HAIR = flat_master("M_Hair", "Color", (0.03, 0.02, 0.015), 0.68, grain=0.55, scale=3.0, skinned=False, stretch=(0.25, 1, 2.2))
+    M_FELT = flat_master("M_Felt", "Color", (0.03, 0.03, 0.03), 0.9, grain=0.25, scale=1.2, skinned=False)
+    # Clothes: wool and cotton on a twill weave and soft wrinkles (make_fabric.py writes the maps into the work folder).
+    weave, folds = fabric.import_maps(WORK, ROOT + "/Textures")
+    M_COAT = fabric.build("M_Wool", ROOT + "/Materials", "Paint Tint", (0.06, 0.05, 0.04), 0.82, weave, folds)
+    M_CLOTH = fabric.build("M_Cotton", ROOT + "/Materials", "Color", (0.02, 0.02, 0.024), 0.88, weave, folds)
+    M_LEATHER = flat_master("M_Leather", "Color", (0.012, 0.009, 0.007), 0.36, grain=0.3, scale=0.7)
+    teeth = lib.duplicate_loaded_asset(unreal.load_asset("/MetaHumanCharacter/Lookdev_UHM/Teeth/Textures/T_Teeth_BaseColor"), ROOT + "/Textures/T_Teeth")
+    teeth.set_editor_property("max_texture_size", 512)
+    teeth.set_editor_property("never_stream", True)
+    M_TEETH = textured("M_Teeth", "Teeth", teeth, roughness=0.4, dim=0.45)  # the mouth shades them
+    M_METAL = flat_master("M_Metal", "Color", (0.65, 0.52, 0.22), 0.3, metallic=1.0, grain=0.1)
+HAIR = {"Detective": (.022, .014, .010), "Marla": (.085, .020, .010), "Cole": (.17, .16, .15), "Eddie": (.012, .010, .009), "Docker": (.15, .14, .13), "CopA": (.045, .028, .018), "CopB": (.014, .011, .009), "Ashby": (.055, .032, .018), "Inez": (.014, .009, .007), "Pell": (.20, .19, .18)}
+HAT = {"Detective": (.030, .026, .022), "Marla": (.02, .02, .02), "Cole": (.02, .02, .02), "Eddie": (.045, .050, .060), "Docker": (.060, .030, .022), "CopA": (.010, .014, .040), "CopB": (.010, .014, .040), "Ashby": (.02, .02, .02), "Inez": (.02, .02, .02), "Pell": (.02, .02, .02)}
 
 
 # ---------------------------------------------------------------- geometry
@@ -203,23 +209,28 @@ def body(name, source, mats):
     log(f"body {name}: ok={ok} physics {sk.get_editor_property('physics_asset')} grip {sk.find_socket('HandGrip_R')}")
 
 
-shirt = instance("MI_Shirt", M_CLOTH, (.42, .40, .37))
-tie_red, tie_black = instance("MI_TieRed", M_CLOTH, (.10, .012, .012)), instance("MI_TieBlack", M_CLOTH, (.010, .010, .012))
-knit = instance("MI_Knit", M_CLOTH, (.035, .035, .04))
-slacks, navy, denim, stock = instance("MI_Slacks", M_CLOTH, (.020, .019, .019)), instance("MI_Navy", M_CLOTH, (.010, .014, .035)), instance("MI_Denim", M_CLOTH, (.020, .028, .045)), instance("MI_Stockings", M_CLOTH, (.018, .014, .014))
-blouse = instance("MI_Blouse", M_CLOTH, (.015, .012, .014))
-body("CoatBroad", "SKM_Manny_Simple", [M_COAT, slacks, M_LEATHER, shirt, tie_red, M_METAL])
-body("CoatSlim", "SKM_Quinn_Simple", [M_COAT, stock, M_LEATHER, blouse, tie_black, M_METAL])
-body("Uniform", "SKM_Manny_Simple", [M_COAT, navy, M_LEATHER, shirt, tie_black, M_METAL])
-body("WorkJacket", "SKM_Manny_Simple", [M_COAT, denim, M_LEATHER, knit, tie_black, M_METAL])
-for m in (M_SKIN, M_EYE, M_HAIR, M_FELT, M_LEATHER, M_METAL, M_TEETH):
-    for use in (unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS):
-        mel.set_base_material_usage(m, use)
-    mel.recompile_material(m)
-for who in HAIR:
-    if who == "Docker":
-        head(who)
-    else:
-        moving_head(who)
-lib.save_directory(ROOT, only_if_is_dirty=False, recursive=True)
-log("saved")
+if ONLY:
+    moving_head(ONLY)
+    lib.save_directory(ROOT, only_if_is_dirty=True, recursive=True)
+    log("added " + ONLY)
+else:
+    shirt = instance("MI_Shirt", M_CLOTH, (.42, .40, .37))
+    tie_red, tie_black = instance("MI_TieRed", M_CLOTH, (.10, .012, .012)), instance("MI_TieBlack", M_CLOTH, (.010, .010, .012))
+    knit = instance("MI_Knit", M_CLOTH, (.035, .035, .04))
+    slacks, navy, denim, stock = instance("MI_Slacks", M_CLOTH, (.020, .019, .019)), instance("MI_Navy", M_CLOTH, (.010, .014, .035)), instance("MI_Denim", M_CLOTH, (.020, .028, .045)), instance("MI_Stockings", M_CLOTH, (.018, .014, .014))
+    blouse = instance("MI_Blouse", M_CLOTH, (.015, .012, .014))
+    body("CoatBroad", "SKM_Manny_Simple", [M_COAT, slacks, M_LEATHER, shirt, tie_red, M_METAL])
+    body("CoatSlim", "SKM_Quinn_Simple", [M_COAT, stock, M_LEATHER, blouse, tie_black, M_METAL])
+    body("Uniform", "SKM_Manny_Simple", [M_COAT, navy, M_LEATHER, shirt, tie_black, M_METAL])
+    body("WorkJacket", "SKM_Manny_Simple", [M_COAT, denim, M_LEATHER, knit, tie_black, M_METAL])
+    for m in (M_SKIN, M_EYE, M_HAIR, M_FELT, M_LEATHER, M_METAL, M_TEETH):
+        for use in (unreal.MaterialUsage.MATUSAGE_SKELETAL_MESH, unreal.MaterialUsage.MATUSAGE_MORPH_TARGETS):
+            mel.set_base_material_usage(m, use)
+        mel.recompile_material(m)
+    for who in HAIR:
+        if who == "Docker":
+            head(who)
+        else:
+            moving_head(who)
+    lib.save_directory(ROOT, only_if_is_dirty=False, recursive=True)
+    log("saved")

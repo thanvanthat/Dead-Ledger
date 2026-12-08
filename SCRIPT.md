@@ -4,11 +4,14 @@
 
 Everyone in it is invented. Nobody here stands for a real person, and no real case is named. Violence stays off screen: we see a sheet, a chair, a card, an empty room. The words below are the words in the game.
 
+After most conversations Locke chooses how to go on: **press**, **sympathise**, or **show evidence**. The right way in gets a slip, which goes in the satchel as evidence. The wrong way shuts the witness up for the chapter. Some choices have no right answer; the story remembers them.
+
 | Cast | |
 |---|---|
 | **Rowan Locke** | Private detective. Once a police detective. Notices everything, forgives nothing, starting with themself. |
 | **Dr. Julian Ashby** | Police surgeon. Locke's oldest friend, and the one who writes up the cases. He tells this story. |
 | **Lt. Ray Cole** | Precinct 9. Crooked, frightened, and not the killer. |
+| **Dr. Edwin Pell** | City coroner. Takes the harbour's envelope, signs what he's handed, and is everyone's first guess. Not the killer. |
 | **Marla Voss** | Owns the Velvet Room. The wrong answer everyone is handed first. |
 | **Eddie Rusk** | Dock foreman. Does favours for a kind voice. |
 | **Inez Reyes** | Worked the harbour relay. Her brother is in prison for something he did not do. She is the Night Caller. |
@@ -78,10 +81,10 @@ DR. JULIAN ASHBY waits by the crates, bag at his feet, hat in his hand. He is al
 There you are. I'd only just put the kettle on when dispatch rang. You look dreadful.
 
 **LOCKE**<br>
-You got here fast, Doctor.
+You got here before the coroner, Doctor.
 
 **DR. ASHBY**<br>
-I live closer than you think. Hale's been dead under an hour. No struggle. He let them in, poor fellow.
+Pell? Pell is never early. He likes his bodies cold and his papers warm. Hale's been dead under an hour. No struggle. He let them in, poor fellow.
 
 **LOCKE**<br>
 Two glasses. One with lipstick. Somebody wants me to look at the Velvet Room.
@@ -122,6 +125,11 @@ Whose badge is 4471?
 **LT. COLE**<br>
 Careful where you point that mouth. Accidents happen on the docks.
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Where were you when Hale died?"<br>LT. COLE: "On the desk, with forty witnesses. Next question costs you the crime scene."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "You look like a man who hasn't slept, Ray."<br>LT. COLE: "Nobody sleeps on the ninth. Go on, get."
+> - **SHOW EVIDENCE (needs: Police-issue casing):** "A department thirty-eight, unfired, left by the body."<br>LT. COLE: "The armoury drawer's been light for a month. All right. It's my key. But I never went near that warehouse."<br>**NOTED: Cole's armoury key.**
+
 ### EXT. THE VELVET ROOM. NIGHT
 
 MARLA VOSS under her own sign, arms folded, not cold.
@@ -140,6 +148,11 @@ Did you see?
 
 **MARLA**<br>
 A gentleman. Grey coat, lovely manners. Helped one of my girls with a turned ankle and wouldn't take a drink for it.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Your lipstick, your bar, your bookkeeper. It looks bad, Marla."<br>MARLA: "Then arrest me, darling, or buy a drink. I've nothing else for you tonight."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Victor was more than your bookkeeper."<br>MARLA: "He was kind to me when nobody was. The gentleman in the grey coat left by the pier gate, not the street. Towards the Infirmary road. I thought he was going home."<br>**NOTED: Marla saw him go.**
+> - **SHOW EVIDENCE (needs: Lipstick-stained glass):** "The lipstick on Victor's glass was painted on."<br>MARLA: "Then somebody bought a tube at my bar to paint it with. Ask my barman."
 
 > **INSERT: VELVET ROOM MATCHBOOK.** Dropped in the alley Victor cut through. Marla Voss owns the Velvet Room.
 
@@ -166,11 +179,40 @@ Did he ever pay you?
 **EDDIE**<br>
 He fixed my hand when it went bad. Never charged. You do a man like that a favour.
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You left a crowbar where a voice told you to. That makes you part of it, Eddie."<br>EDDIE: "I'm not part of nothing. I'm done talking."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Show me the hand."<br>EDDIE: "There. Stitches like a lady's sewing. He did it in the dark by the gate and never even looked. Said he'd done a thousand."<br>**NOTED: Eddie's stitches.**
+> - **SHOW EVIDENCE (needs: Marked crowbar):** "Your crowbar. The stain on it is paint."<br>EDDIE: "Told you. He said leave it, so I left it."
+
 > **INSERT: MARKED CROWBAR.** Eddie's crowbar. Half the pier borrows it. The stain on it is paint.
+
+### EXT. THE SEA WALL BY PIER 9. NIGHT
+
+DR. EDWIN PELL, the city coroner, leans on a black car with his hat pushed back. He has not been inside yet.
+
+**DR. PELL**<br>
+Pell. City coroner. You'll be Locke. Ashby's friend, the one without a badge.
+
+**LOCKE**<br>
+The gate log has a doctor signing in before Hale was dead.
+
+**DR. PELL**<br>
+Then it has a doctor's handwriting, which is to say nobody can read it. I sign forty bodies a month, Mr. Locke. I'm early to none of them.
+
+**LOCKE**<br>
+Victor kept a column for the physician. Forty pounds a time.
+
+**DR. PELL**<br>
+Half this city owes a physician forty pounds. Mind your step on the way out.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Where were you at half past one?"<br>DR. PELL: "In bed, alone, which is the alibi of every honest man. Good night, Mr. Locke."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Forty bodies a month. Nobody thanks you for any of them."<br>DR. PELL: "The harbour line does, at Christmas. A hamper and an envelope, for keeping the drownings tidy. That isn't murder, Locke. It's manners."<br>**NOTED: Pell's Christmas envelope.**
+> - **SHOW EVIDENCE (needs: Pier 9 gate log):** "Doctor, at one thirty-five. Is that your hand?"<br>DR. PELL: "Mine slopes the other way. Whoever wrote that was taught by nuns. I was taught by drink."
 
 ### EXT. HARBOUR GATE, THEN THE END OF PIER 9. NIGHT
 
-> **INSERT: PIER 9 GATE LOG.** An unmarked cruiser signed in at 1:40 AM. Under it, in a neat hand: "Dr., for the deceased, 1:35." Hale was still alive at 1:35.
+> **INSERT: PIER 9 GATE LOG.** An unmarked cruiser signed in at 1:40 AM. Above it, in a neat hand: "Dr., 1:35." Hale was still alive at 1:35. The city coroner signs in as Dr. on every gate on the waterfront.
 
 > **INSERT: TORN LEDGER PAGE.** Line 41 of the second ledger: monthly payments to badge #4471, and a second column of forty pounds a time to "the physician".
 
@@ -235,6 +277,11 @@ A kind man.
 **INEZ**<br>
 The kindest I ever saw. That's what frightens me. Go to the radio boxes tonight. Somebody who loved Victor Hale is keeping a promise.
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Where were you when Crane died?"<br>INEZ: "At the prison gate, where I am every Sunday at dawn. We're done."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Tomas writes to you. What does he say?"<br>INEZ: "That the only kind face he saw that winter was a man with blankets and a flask. He never got his name."
+> - **SHOW EVIDENCE (needs: A tenant's note):** "A gentleman with a black bag. You saw him."<br>INEZ: "Grey coat, black bag, and a doctor's habit of looking at your eyes before your face. He looked at mine. I'd know him again."<br>**NOTED: What Inez saw.**
+
 > **INSERT: SILAS CRANE'S RENT BOOK.** Every family in Crane House, overcharged for years. The last page is ruled twice in red, with a line so fine it could only have been cut by a surgeon's blade.
 
 > **INSERT: A TENANT'S NOTE.** "The gentleman with the black bag carried my coal up two flights and would not take a penny. He asked which door was Mr. Crane's."
@@ -257,6 +304,27 @@ Every radio box on the street lights green at once. Locke runs.
 
 **VICTOR (ON THE RADIO)**<br>
 "If this is playing, I'm dead. My name is Victor Hale. I kept two sets of books, and the second one kept me honest. Line forty-one. Remember it."
+
+INEZ REYES stands under a dead street lamp, listening to the same voice.
+
+**INEZ**<br>
+I heard the wireless. Victor's voice. You came running like a dog to a whistle.
+
+**LOCKE**<br>
+Inez. You shouldn't be on Gaslight Row at this hour.
+
+**INEZ**<br>
+I go where the tapes go. Before you go any further tonight, I want one thing from you.
+
+**INEZ**<br>
+When you put my brother in that room for nineteen hours, did you know he hadn't done it?
+
+> **LOCKE CHOOSES** *(one of these)*
+> - "I knew. I signed anyway, because Cole said the city needed it closed."<br>INEZ: "Then you'll say that. Out loud, to a judge, with Tomas in the room."
+> - "I did what I was told. We all did."<br>INEZ: "So did everyone who ever hurt anyone. Go on. Your dead man's waiting."
+> - "He confessed, Inez."<br>INEZ: "After nineteen hours without sleep. You know what that's worth. I thought you did."
+
+*Whatever Locke answers here comes back at the prison gate, in the endings.*
 
 ### EXT. FINCH & CO. PAWNBROKERS. NIGHT
 
@@ -295,6 +363,11 @@ It didn't say line forty-one.
 
 **MARLA**<br>
 I don't know what that means, but I like the way you said it.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Somebody wants you hanged for this, Marla. Who?"<br>MARLA: "Ray Cole has had it in for me since I stopped paying him. That's all I'll say, and I've said it."<br>**NOTED: Marla and Cole.**
+> - **SYMPATHISE:** "You must be frightened."<br>MARLA: "Of a radio? Darling, I've sung to worse."
+> - **SHOW EVIDENCE (needs: Club security tape):** "Your tape clears you. So why fake one?"<br>MARLA: "To make you waste your night on me. It's working. Good night."<br>*Wrong way in: they say nothing more this chapter.*
 
 A letter pinned to the Row's notice board.
 
@@ -335,6 +408,14 @@ After nineteen hours with no lawyer and no sleep.
 **LT. COLE**<br>
 The Mayor wanted the Sleeper closed before the ball. So it closed. You want a killer? I was on the desk when Hale died. Forty men saw me. Go and bother somebody else.
 
+**LT. COLE**<br>
+Keep pushing and I'll give the Courier a killer by breakfast. Ex-detective, holds a grudge, first at every scene. You'd make a lovely front page.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You'll hang for that confession, Ray."<br>LT. COLE: "Not before you do. Read tomorrow's paper."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Who made you type it?"<br>LT. COLE: "The Mayor's office rang. Close it before the ball. I closed it."<br>**NOTED: The Mayor's call.**
+> - **SHOW EVIDENCE (needs: The Sleeper confession):** "Two spaces after every stop, and somebody else's Latin in the margin."<br>LT. COLE: "Not mine. I can't spell Latin. It went up to the Infirmary to be read over before the judge saw it."<br>**NOTED: Read over at the Infirmary.**
+
 ### EXT. CONTAINER YARD. NIGHT
 
 **EDDIE**<br>
@@ -345,6 +426,11 @@ I know. I was the one who brought him in.
 
 **EDDIE**<br>
 Then you'd best be the one who gets him out.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You knew the voice on the radio was a doctor."<br>EDDIE: "I knew it was kind. That's all I knew."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Tell me about Tomas."<br>EDDIE: "He slept under the crane with the others that winter. The night the three went in the river, a doctor came round with blankets and a flask. Tomas didn't drink. That's why he woke up."<br>**NOTED: Blankets and a flask.**
+> - **SHOW EVIDENCE (needs: The Sleeper confession):** "This is the confession they got out of him."<br>EDDIE: "Then you know. Get him out."
 
 ### EXT. THE INFIRMARY. NIGHT
 
@@ -365,11 +451,42 @@ Somebody had to. Old friend, you have the look of a man adding a column twice.
 **LOCKE**<br>
 It's how you find the mistake.
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You signed three men dead before they drowned."<br>DR. ASHBY: "Did I? Then I was tired, or drunk, or both. Arrest me for bad handwriting, Locke. Good night."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Forty beds and two doctors. That winter must have been hell."<br>DR. ASHBY: "It was cold. That's all anybody remembers, the cold. Their lashes were white with frost when they came in. You don't drown with frost on your lashes."<br>**NOTED: Frost on their lashes.**
+> - **SHOW EVIDENCE (needs: Three death reports):** "Dated the day before. Explain that."<br>DR. ASHBY: "Clerks, dear boy. They date things when they file them. Ask Pell. It was his desk."
+
 > **INSERT: THREE DEATH REPORTS.** Three dock sleepers, three "accidental drownings", each signed J. Ashby, M.D. Each report is dated the day BEFORE the body was found.
 
 > **INSERT: INFIRMARY NIGHT ROTA.** Who was on call the nights the five victims died. One name is on all five. He swapped shifts to get them.
 
 > **THE DEDUCTION: The papers came first.** One doctor signed three drownings the day before they happened, and was on call for all five murders.
+
+> **INSERT: INFIRMARY CALL BOOK.** The night Hale died: "Dr. J. Ashby, out to Pier 9, 1:20 AM." Dispatch rang nobody until 2:05.
+
+### INT. THE INFIRMARY, THE CORONER'S OFFICE. NIGHT
+
+PELL at his desk, a glass at his elbow, coughing into a handkerchief.
+
+**DR. PELL**<br>
+Back again. You've found the Sleepers, I suppose. Everybody finds the Sleepers in the end.
+
+**LOCKE**<br>
+Three drownings, signed the day before the bodies came out of the river.
+
+**DR. PELL**<br>
+Not by me. That winter I was in the sanatorium with my chest. Somebody else had my desk, and my stamp.
+
+**LOCKE**<br>
+Who?
+
+**DR. PELL**<br>
+Whoever the Infirmary sent. Forty beds and two doctors. Work it out.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You took the harbour's envelope. Why not theirs too?"<br>DR. PELL: "Because envelopes are for tidy deaths. Get out, Locke."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "You knew those reports were wrong."<br>DR. PELL: "Don't pity me. Pity the men in the river."
+> - **SHOW EVIDENCE (needs: Three death reports):** "J. Ashby, M.D. Your desk, his name."<br>DR. PELL: "My desk, my stamp, his pen. He minded the office for me that winter, and he spells his Latin properly. He minds everything, our Julian."<br>**NOTED: Pell's empty desk.**
 
 ### EXT. CRANE HOUSE COURTYARD. NIGHT
 
@@ -385,15 +502,24 @@ Someone's cutting in with fakes.
 **INEZ**<br>
 Then he's frightened. Good. Finish it, Detective. Don't kill him. Tomas needs somebody alive to tell the truth out loud.
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You're tampering with police business."<br>INEZ: "I'm doing police business. Somebody has to."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "Victor said sorry. Did you forgive him?"<br>INEZ: "I played his tapes. That's the same thing."
+> - **SHOW EVIDENCE (needs: A letter to the Courier):** "A policeman typed the fake letter. Is a policeman cutting into your relay too?"<br>INEZ: "Not on my relay. Somebody's using the Precinct's own transmitter after midnight, with a policeman's key."<br>**NOTED: The Precinct transmitter.**
+
 ## CHAPTER 5: TITHE
 
 > **SUPER:** *Cathedral Hill.  4:31 AM.*
 
 **DR. ASHBY (V.O.)**<br>
-Reverend Moor took a collection for the widows of the docks. The widows never saw it.
+By half past four the Courier had a new front page. Ray Cole had given them the Auditor, and the Auditor was Locke.
 
 **DR. ASHBY (V.O.)**<br>
-Seven debts. Locke keeps asking who is keeping the book.
+Reverend Moor took a collection for the widows of the docks. The widows never saw it.
+
+> **INSERT: THE COURIER, EARLY EDITION.** On every corner: *THE AUDITOR WAS ONE OF OURS, SAYS LT. COLE.* Locke's old police photograph under it.
+
+From here on every policeman in Saltreach knows Locke's face. One who looks too long calls it in.
 
 ### EXT. ST. BRANNOC'S. NIGHT
 
@@ -410,6 +536,11 @@ Isn't it? Then I must have imagined it. The mind supplies these things.
 
 **LOCKE**<br>
 Yours does. I've never known you to imagine anything, Doctor.
+
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "You weren't imagining it. You were there."<br>DR. ASHBY: "I was at my supper, with a book. You'd find the book very dull. Good night, Locke."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "You knew Moor, didn't you?"<br>DR. ASHBY: "He heard my confession once. I told him about a winter and three men in the river, and he told me God would balance it."<br>**NOTED: Ashby's confession.**
+> - **SHOW EVIDENCE (needs: The Auditor's card, No. 3):** "Forty-one, and a correction in Latin. You never could leave a mistake alone."<br>DR. ASHBY: "Nobody who's been to school can. Half the Infirmary would have fixed it."
 
 > **INSERT: THE AUDITOR'S CARD, NO. 3.** Tucked in the hymn board: the numbers of the last hymn add up to forty-one. The card is ruled twice and signed with a correction in Latin. Open it in your satchel.
 
@@ -456,6 +587,11 @@ Ready before you asked?
 **LT. COLE**<br>
 Before I asked. God help us. Who writes a death paper before there's a death?
 
+> **LOCKE CHOOSES** *(one of these)*
+> - **PRESS:** "Give me one reason not to bring you in."<br>LT. COLE: "Because I'm the only one who'll say it in court. Bring me in and I'll say nothing."<br>*Wrong way in: they say nothing more this chapter.*
+> - **SYMPATHISE:** "You're scared, Ray."<br>LT. COLE: "Course I'm scared. Those death papers had a stamp on them, kid. The Infirmary's stamp. I just never looked at the name."<br>**NOTED: The Infirmary stamp.**
+> - **SHOW EVIDENCE (needs: Torn ledger page):** "Line forty-one. Badge 4471, and the physician."<br>LT. COLE: "Same envelope, different column. Hale paid us both. I never met the doctor."
+
 > **INSERT: LT. COLE'S TAPE.** "I took the money. I typed the confession. The death papers were always ready before I rang for them."
 
 > **INSERT: THE AUDITOR'S CARD, NO. 6.** The card Cole was sent. Ruled twice, still damp. Open it in your satchel.
@@ -498,8 +634,11 @@ I did. I'll answer for it in a room with a judge in it. So will you.
 **DR. ASHBY**<br>
 There's the gun at your hip. One shot and the column adds up. You become the last debt and I become the total. Or you can put me in irons, and leave it unfinished.
 
-**LOCKE**<br>
-I was always bad at sums.
+> **LOCKE CHOOSES** *(one of these)*
+> - "I was always bad at sums."
+> - "Then write this down. I knew Tomas was innocent, and I signed. The seventh debt is mine, and I'll pay it in a courtroom."<br>DR. ASHBY: "How very honest of you. Then nobody will ever read my book."<br>*Goes to the confession ending.*
+
+*If Locke only says they were bad at sums, it comes down to the cuffs or the gun.*
 
 ## THE ENDINGS
 
@@ -509,6 +648,25 @@ The cuffs close. The notebook falls open at a blank page.
 
 > *Dr. Julian Ashby is led away in irons, with the last page of the book still blank. He talks. He has always wanted somebody to read it. Tomas Reyes walks out on a Sunday, and his sister is at the gate.*
 > *At the hearing Rowan Locke is asked whose name is under Tomas's on the confession. "Mine," says Locke, and begins to pay.*
+
+What Inez does at the gate depends on what Locke told her on Gaslight Row:
+
+| Locke told Inez | At the gate |
+|---|---|
+| "I knew. I signed anyway..." | *She crosses the road to shake Locke's hand.* |
+| "I did what I was told..." | *She looks at Locke a long time, and says nothing.* |
+| "He confessed, Inez." (or nothing) | *She doesn't look at Locke at all.* |
+
+**FADE OUT. THE END.**
+
+### IF LOCKE CONFESSES
+
+**DR. ASHBY**<br>
+How very honest of you. Then nobody will ever read my book.
+
+> *At seven Rowan Locke walks into Precinct 9 and writes it out longhand: the nineteen hours, the confession, the name under Tomas's. With Cole's tape it is enough.*
+> *Tomas Reyes walks out on a Sunday. (Inez's line, by what Locke told her on Gaslight Row:) Every Sunday after that, Inez writes to Locke in prison. / Inez sends Locke one letter. It says thank you, and nothing else. / Inez never writes. Locke doesn't blame her.*
+> *Dr. Julian Ashby is never charged. The cards stop coming. Somewhere a book has its last page filled in, in a neat hand.*
 
 **FADE OUT. THE END.**
 

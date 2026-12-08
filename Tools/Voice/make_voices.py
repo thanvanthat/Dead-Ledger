@@ -1,6 +1,6 @@
 """Speaks every line in DLStory.cpp and DLIntro.cpp into Audio/Voice/VO_*.wav. Runs offline on the CPU.
 
-  python make_voices.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin> [only keys containing this]
+  python make_voices.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin> [only keys containing one of these, comma-separated]
 
 Needs numpy, scipy and kokoro-onnx (MIT). The voices are Kokoro-82M v1.0 (Apache 2.0): nobody real is imitated.
 Model files: https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
@@ -28,6 +28,7 @@ WHO = {
     "marla":   ({"af_bella": 0.8, "af_nicole": 0.2}, 0.95, "en-us", 1.5, 1.0),
     "eddie":   ({"bm_fable": 0.6, "bm_daniel": 0.4}, 1.0, "en-gb", 1.0, 1.0),
     "inez":    ({"bf_emma": 0.7, "bf_isabella": 0.3}, 0.95, "en-gb", 1.0, 1.0),
+    "pell":    ({"am_adam": 0.6, "bm_daniel": 0.4}, 0.9, "en-gb", 2.0, 0.5),       # the coroner: dry, tired
     "victor":  ({"bm_daniel": 0.6, "am_echo": 0.4}, 0.92, "en-gb", 0.0, 0.0),
     "dispatch": ({"af_kore": 0.5, "af_aoede": 0.5}, 1.1, "en-us", 0.0, 2.0),
     "cop1":    ({"am_puck": 1.0}, 1.12, "en-us", 0.0, 3.0),
@@ -53,6 +54,17 @@ def script():
             where = PLACE.get(m[1], "street")
             out.append((f"{m[1]}_{i}", who, where, unq(line)))
             if who == "locke": out.append((f"{m[1]}_{i}_slim", "locke_slim", where, unq(line)))
+    # Locke's choices after a talk (one per line in Asks()): his line, then the reply. Numbered in order per talk.
+    body, count = S[S.index("const TArray<FDLAsk>& Asks()"):S.index("TArray<const FDLAsk*> AsksFor")], {}
+    for row in body.splitlines():
+        m = re.match(r'\s*\{ "(talk_\w+)", EDLAsk::\w+, (?:NAME_None|"\w+"), T\(' + STR + r'\)(.*)$', row)
+        if not m: continue
+        n = count[m[1]] = count.get(m[1], -1) + 1
+        key, where = f"{m[1]}_ask{n}", PLACE.get(m[1], "street")
+        out += [(f"{key}_0", "locke", where, unq(m[2])), (f"{key}_0_slim", "locke_slim", where, unq(m[2]))]
+        for i, (who, line) in enumerate(re.findall(r'T\("(\w+)"\), T\(' + STR + r'\)', m[3]), 1):
+            out.append((f"{key}_{i}", who, where, unq(line)))
+    assert sum(k.endswith("_0_slim") and "_ask" in k for k, *_ in out) > 30, "the asks moved"
     body = S[S.index("Chapters()"):S.index("const TArray<FDLCast>")]
     chapters = re.findall(r'\{ T\(' + STR + r'\), T\(' + STR + r'\) \}', body)
     for c, pair in enumerate(chapters, 1):
@@ -62,7 +74,7 @@ def script():
     for key, line in re.findall(r'\{ "(tape_\w+)", \d, T\("[^"]*"\), T\(' + STR + r'\)', S):
         out.append((key, "victor", "clean tape" if key == "tape_copy" else "tape", unq(line).split("\n")[0].strip('"')))
     assert len(chapters) == 7 and len(intro) == 5 and sum(k.startswith("talk_") for k, *_ in out) > 60, "the script moved"
-    for who in ("ashby", "marla", "cole", "eddie", "inez"): out.append((f"nothing_{who}", who, "street", "You've got nothing, Detective."))
+    for who in ("ashby", "marla", "cole", "eddie", "inez", "pell"): out.append((f"nothing_{who}", who, "street", "You've got nothing, Detective."))
     out.append(("dispatch", "dispatch", "radio", "All units, the detective is armed and unstable. Bring the detective in."))
     shout = {"cop_stop": ["Police! Stop right there!", "There! That's the detective!", "Drop it! Hands where I can see them!", "I see them! Over here!"],
              "cop_lost": ["I've lost them.", "Where did they go?", "Spread out. They can't be far."]}
@@ -172,12 +184,12 @@ def master(x, who, where, rng):
 
 def main():
     from kokoro_onnx import Kokoro
-    model, only = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
+    model, only = sys.argv[1], [o for o in (sys.argv[2] if len(sys.argv) > 2 else "").split(",") if o]
     kokoro = Kokoro(os.path.join(model, "kokoro-v1.0.onnx"), os.path.join(model, "voices-v1.0.bin"))
     os.makedirs(OUT, exist_ok=True)
     bad, total = [], 0.0
     for n, (key, who, where, words) in enumerate(script()):
-        if only not in key: continue
+        if only and not any(o in key for o in only): continue
         mix, speed, lang, *_ = WHO[who]
         style = sum(w * kokoro.get_voice_style(v) for v, w in mix.items()).astype(np.float32)
         raw, sr = kokoro.create(spoken(words), voice=style, speed=speed, lang=lang, trim=False)
