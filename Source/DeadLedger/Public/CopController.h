@@ -6,9 +6,11 @@
 
 // The Auditor has the whole city on alert, so every officer has a duty: a third stand guard on a street
 // corner, the rest walk a beat along one street, at a walk, stopping at each end to look around. When
-// you are wanted they run: chase on sight, search the last known position, sweep the area.
-// Then they go back to their duty. ponytail: a hand-written FSM in Tick; move to a Behavior Tree / StateTree once
-// cops need cover, flanking or radio calls (see the unreal-behavior-trees skill).
+// you are wanted they fight as a squad: the nearest officer pins you from cover in front, the others flank wide
+// to either side and take cover there. From cover each one steps out to shoot, then back in. Lost from sight,
+// they search your last known position, then sweep the area. Then they go back to their duty.
+// ponytail: explicit states in C++, not a StateTree asset: an asset would need authoring in the editor for the
+// same five states. Move to StateTree when designers need to change the behaviour without code.
 UCLASS()
 class DEADLEDGER_API ACopController : public AAIController
 {
@@ -34,13 +36,30 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	// A spot near Bearing (degrees, from the threat out) that Threat can't see, with a step to the side that can.
+	// Spread: how far either side of Bearing to look. Public for the tests.
+	bool FindCover(const FVector& Threat, float Bearing, float Spread, FVector& OutCover, FVector& OutPeek) const;
+
+	enum class EFight : uint8 { None, ToCover, InCover, Peek };
+	EFight GetFight() const { return Fight; }
+	int32 GetFlank() const { return Flank; }
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
 private:
-	void GoTo(const FVector& Target);
+	void GoTo(const FVector& Target, float Accept = 120.f);
 	void PickPatrolTarget();
 	void OnDuty(APawn* Me, float DeltaSeconds);
+	void Engage(APawn* Me, const APawn* Player, bool bSees, float DeltaSeconds, const AActor*& AimTarget);
+	float PickRole(const APawn* Player); // sets Flank; returns the bearing to take up, degrees from the player
+
+	EFight Fight = EFight::None;
+	int32 Flank = 0;             // 0 pins you down from the front; -1 / +1 flank left / right
+	FVector Cover = FVector::ZeroVector, PeekAt = FVector::ZeroVector;
+	float FightTime = 0.f;       // seconds left in cover, or out shooting
+	float Replan = 0.f;
+	float Unseen = 0.f;          // seconds since they last saw you
 
 	FVector Home = FVector::ZeroVector;
 	FVector PatrolTarget = FVector::ZeroVector;

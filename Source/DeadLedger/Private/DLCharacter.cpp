@@ -2,6 +2,7 @@
 #include "Bullet.h"
 #include "DLAudio.h"
 #include "DLCar.h"
+#include "DLAnimInstance.h"
 #include "DLGameMode.h"
 #include "DLHUD.h"
 #include "DLSettings.h"
@@ -206,7 +207,7 @@ void ADLCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 void ADLCharacter::Move(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	if (ADLCar* Driving = Car.Get()) { Driving->Steer(Axis.Y, Axis.X); return; }
+	if (ADLCar* Driving = Car.Get()) { if (CarStep == ECarStep::Driving) Driving->Steer(Axis.Y, Axis.X); return; } // getting in or out: hands busy
 	if (!Controller) return;
 	const FRotator Yaw(0.f, Controller->GetControlRotation().Yaw, 0.f);
 	AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Axis.Y);
@@ -267,18 +268,13 @@ void ADLCharacter::Tick(float DeltaSeconds)
 	Trauma = FMath::Max(0.f, Trauma - DeltaSeconds * 1.2f);
 	const float Shake = Trauma * Trauma, Clock = GetWorld()->GetTimeSeconds() * 24.f;
 	Camera->SetRelativeRotation(FRotator(FMath::PerlinNoise1D(Clock) * 5.f, FMath::PerlinNoise1D(Clock + 37.f) * 5.f, FMath::PerlinNoise1D(Clock + 71.f) * 7.f) * Shake);
-	if (const ADLCar* Driving = Car.Get())
+	if (ADLCar* Driving = Car.Get())
 	{
-		// Ride along, and let the camera swing round behind the car as it picks up speed.
-		SetActorLocation(Driving->GetActorLocation() + FVector(0.f, 0.f, 110.f));
 		Focus = nullptr;
-		if (AController* C = GetController(); C && FMath::Abs(Driving->GetSpeed()) > 300.f)
-		{
-			const FRotator Want(C->GetControlRotation().Pitch, Driving->GetActorRotation().Yaw + (Driving->GetSpeed() < 0.f ? 180.f : 0.f), 0.f);
-			C->SetControlRotation(FMath::RInterpTo(C->GetControlRotation(), Want, DeltaSeconds, 1.6f));
-		}
+		CarTick(Driving, DeltaSeconds);
 		return;
 	}
+	if (CarStep != ECarStep::None) { Seated(false); CarStep = ECarStep::None; } // the car went away under him
 	if (UDLAudio* Audio = UDLAudio::Get(this)) Audio->Footsteps(this, Stride, DeltaSeconds);
 
 	// ponytail: linear scan over interactables, fine for dozens; use an overlap sphere for hundreds.
@@ -452,25 +448,132 @@ void ADLCharacter::EnterCar(ADLCar* Into)
 {
 	if (!Into || Car.IsValid() || Health <= 0.f) return;
 	AimOff();
+	SetArmed(false); // both hands for the door and the wheel; aiming takes the gun out again
 	Car = Into;
-	Into->SetDriven(true);
-	SetActorHiddenInGame(true);
-	SetActorEnableCollision(false);
-	GetCharacterMovement()->DisableMovement();
-	Boom->TargetArmLength = 720.f;
-	if (AController* C = GetController()) C->SetControlRotation(FRotator(-12.f, Into->GetActorRotation().Yaw, 0.f)); // start behind it
-	if (ADLGameMode* GM = GetWorld()->GetAuthGameMode<ADLGameMode>()) GM->ShowMessage(TEXT("W and S drive and brake, A and D steer. E gets out."), 5.f);
+	CarDoor = Into->DoorSide();
+	CarStepTime = 0.f;
+	CarStep = ECarStep::ToDoor;
+	if (CarDoor == INDEX_NONE) // boxed in on both sides: in he gets, the quick way
+	{
+		CarDoor = 0;
+		Seated(true);
+		CarStep = ECarStep::Sitting;
+	}
 }
 
 void ADLCharacter::LeaveCar()
 {
 	ADLCar* From = Car.Get();
-	Car = nullptr;
-	if (!From) return;
+	if (!From || CarStep != ECarStep::Driving) return;
 	From->SetDriven(false);
-	SetActorLocation(From->SeatOutside(), false, nullptr, ETeleportType::TeleportPhysics);
-	SetActorHiddenInGame(false);
+	const int32 Side = From->DoorSide();
+	if (Side == INDEX_NONE) // boxed in: out through the roof, as before
+	{
+		Seated(false);
+		SetActorLocation(From->GetActorLocation() + FVector(0.f, 0.f, 260.f), false, nullptr, ETeleportType::TeleportPhysics);
+		Boom->TargetArmLength = 350.f;
+		Car = nullptr;
+		CarStep = ECarStep::None;
+		return;
+	}
+	CarDoor = Side;
+	CarStep = ECarStep::GettingOut;
+	CarStepTime = 0.f;
+	From->SetDoor(CarDoor, true);
+}
+
+void ADLCharacter::Seated(bool bOn)
+{
+	UDLAnimInstance* Anim = Cast<UDLAnimInstance>(GetMesh()->GetAnimInstance());
+	if (bOn)
+	{
+		SetActorEnableCollision(false); // also keeps him out of Jolt, which would otherwise feel him inside his own car
+		GetCharacterMovement()->DisableMovement();
+		AttachToComponent(Car->Cabin(), FAttachmentTransformRules::KeepWorldTransform);
+		CarFrom = GetRootComponent()->GetRelativeTransform();
+		if (Anim) Anim->Play(Anim->Actions.Drive, false, 1.e6f); // sits, and stays sat
+		return;
+	}
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
 	SetActorEnableCollision(true);
 	GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	Boom->TargetArmLength = 350.f;
+	if (Anim) Anim->Stop();
+}
+
+void ADLCharacter::CarTick(ADLCar* Into, float DeltaSeconds)
+{
+	CarStepTime += DeltaSeconds;
+	const float T = CarStepTime;
+	const FTransform Spot = Into->DoorSpot(CarDoor);
+	// Where he stands by the door, on whatever is there (the kerb is 12 cm up), capsule 92 cm above it; in the cabin's frame.
+	auto Standing = [&](float Yaw)
+	{
+		FVector At = Spot.GetLocation();
+		FHitResult Hit;
+		const FCollisionQueryParams Q(SCENE_QUERY_STAT(DLCarStep), false, this);
+		if (GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 150.f), At - FVector(0.f, 0.f, 100.f), FCollisionObjectQueryParams(ECC_WorldStatic), Q)) At = Hit.ImpactPoint;
+		return FTransform(FRotator(0.f, Yaw, 0.f), At + FVector(0.f, 0.f, 92.f)).GetRelativeTransform(Into->Cabin()->GetComponentTransform());
+	};
+	const FTransform Seat(FRotator::ZeroRotator, DLVintage::Seat + FVector(0.f, 0.f, 92.f));
+	auto Slide = [this](const FTransform& From, const FTransform& To, float Alpha)
+	{
+		const float A = FMath::SmoothStep(0.f, 1.f, Alpha);
+		GetRootComponent()->SetRelativeLocationAndRotation(FMath::Lerp(From.GetLocation(), To.GetLocation(), A), FQuat::Slerp(From.GetRotation(), To.GetRotation(), A));
+	};
+
+	switch (CarStep)
+	{
+	case ECarStep::ToDoor: // walk round to the door (or, after a few seconds, reach from where he is)
+	{
+		const FVector To = Spot.GetLocation() - GetActorLocation();
+		if (To.Size2D() > 30.f && T < 3.f) { AddMovementInput(To.GetSafeNormal2D()); return; }
+		SetActorRotation(Spot.Rotator());
+		Into->SetDoor(CarDoor, true);
+		DLMannequin::Act(GetMesh(), &FDLActionClips::Interact, true);
+		CarStep = ECarStep::Opening;
+		CarStepTime = 0.f;
+		return;
+	}
+	case ECarStep::Opening:
+		if (T < 0.5f) return;
+		Seated(true);
+		CarStep = ECarStep::Sitting;
+		CarStepTime = 0.f;
+		return;
+	case ECarStep::Sitting: // in through the door and down onto the bench, then pull it shut
+		Slide(CarFrom, Seat, T / 0.9f);
+		if (T > 0.55f) Into->SetDoor(CarDoor, false);
+		if (T < 0.9f) return;
+		CarStep = ECarStep::Driving;
+		Into->SetDriven(true);
+		Boom->TargetArmLength = 720.f;
+		if (AController* C = GetController()) C->SetControlRotation(FRotator(-12.f, Into->GetActorRotation().Yaw, 0.f)); // start behind it
+		if (ADLGameMode* GM = GetWorld()->GetAuthGameMode<ADLGameMode>()) GM->ShowMessage(TEXT("W and S drive and brake, A and D steer. E gets out."), 5.f);
+		return;
+	case ECarStep::Driving:
+		// Let the camera swing round behind the car as it picks up speed.
+		if (AController* C = GetController(); C && FMath::Abs(Into->GetSpeed()) > 300.f)
+		{
+			const FRotator Want(C->GetControlRotation().Pitch, Into->GetActorRotation().Yaw + (Into->GetSpeed() < 0.f ? 180.f : 0.f), 0.f);
+			C->SetControlRotation(FMath::RInterpTo(C->GetControlRotation(), Want, DeltaSeconds, 1.6f));
+		}
+		return;
+	case ECarStep::GettingOut: // the door swings open, he slides out and stands, it shuts behind him
+	{
+		if (T < 0.4f) return;
+		UDLAnimInstance* Anim = Cast<UDLAnimInstance>(GetMesh()->GetAnimInstance());
+		if (Anim && Anim->Action == Anim->Actions.Drive) Anim->Stop();
+		Slide(Seat, Standing(Spot.Rotator().Yaw + 180.f), (T - 0.4f) / 0.9f);
+		if (T < 1.3f) return;
+		Seated(false);
+		Into->SetDoor(CarDoor, false);
+		Boom->TargetArmLength = 350.f;
+		Car = nullptr;
+		CarStep = ECarStep::None;
+		return;
+	}
+	default:
+		return;
+	}
 }

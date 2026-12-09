@@ -339,7 +339,6 @@ struct FDLJoltWorld
 		++Pass;
 		BodyInterface& Bi = Bodies();
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(DLJoltStream), false);
-		const APawn* Player = UGameplayStatics::GetPlayerPawn(World, 0);
 		for (const FVector& At : Around)
 		{
 			TArray<FOverlapResult> Hits;
@@ -378,7 +377,6 @@ struct FDLJoltWorld
 				UPrimitiveComponent* C = H.GetComponent();
 				if (!C || C->Mobility != EComponentMobility::Movable || Ours(C->GetOwner()) || C->IsA<USkeletalMeshComponent>()) continue;
 				if (C->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block || !C->IsCollisionEnabled()) continue;
-				if (C->GetOwner() == Player && Player->IsHidden()) continue; // riding in the car
 				if (FMirror* Have = Mirrors.Find(C)) { Have->Seen = Pass; continue; }
 				RefConst<Shape> S;
 				FQuat Turn = FQuat::Identity;
@@ -415,9 +413,14 @@ struct FDLJoltWorld
 	void FollowMirrors()
 	{
 		BodyInterface& Bi = Bodies();
-		for (const TPair<const UPrimitiveComponent*, FMirror>& P : Mirrors)
-			if (const UPrimitiveComponent* C = P.Value.Comp.Get())
-				Bi.MoveKinematic(P.Value.Id, J(C->GetComponentLocation()), J(C->GetComponentQuat()), Step);
+		for (auto It = Mirrors.CreateIterator(); It; ++It)
+		{
+			const UPrimitiveComponent* C = It->Value.Comp.Get();
+			// Gone, or its collision off (Locke climbing into his car): drop it now, not at the next pass, or it
+			// follows him in and shoves the car.
+			if (!C || !C->IsCollisionEnabled()) { Forget(It->Value.Id); It.RemoveCurrent(); continue; }
+			Bi.MoveKinematic(It->Value.Id, J(C->GetComponentLocation()), J(C->GetComponentQuat()), Step);
+		}
 	}
 
 	// ---------------------------------------------------------------- the car

@@ -6,6 +6,7 @@
 #include "DLMannequin.h"
 #include "DLStory.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/ScopeExit.h"
 #include "Navigation/CrowdFollowingComponent.h"
@@ -103,11 +104,11 @@ void ACopController::PickPatrolTarget()
 	PatrolTimeLeft = 2.f;
 }
 
-void ACopController::GoTo(const FVector& Target)
+void ACopController::GoTo(const FVector& Target, float Accept)
 {
 	// Uses the navmesh when the level has one; otherwise walks straight at the target.
 	// ponytail: straight-line fallback snags on corners. Add a Nav Mesh Bounds Volume in a real map.
-	if (MoveToLocation(Target, 120.f) == EPathFollowingRequestResult::Failed)
+	if (MoveToLocation(Target, Accept) == EPathFollowingRequestResult::Failed)
 	{
 		if (APawn* Me = GetPawn()) Me->AddMovementInput((Target - Me->GetActorLocation()).GetSafeNormal2D());
 	}
@@ -154,6 +155,8 @@ void ACopController::Tick(float DeltaSeconds)
 	if (!GM->Heat.IsWanted() || !GM->IsPlaying())
 	{
 		bHasLastKnown = false;
+		Fight = EFight::None;
+		Replan = 0.f;
 		OnDuty(Me, DeltaSeconds);
 		return;
 	}
@@ -167,17 +170,14 @@ void ACopController::Tick(float DeltaSeconds)
 		}
 		LastKnown = Player->GetActorLocation();
 		bHasLastKnown = true;
-		if (Dist > FireRange * 0.6f)
-		{
-			GoTo(LastKnown);
-		}
-		else
-		{
-			StopMovement();
-			AimTarget = Player; // feet planted, pistol up
-		}
+		Unseen = 0.f;
+	}
+	else Unseen += DeltaSeconds;
 
-		if (Dist < FireRange && FireCooldown <= 0.f)
+	if (bHasLastKnown && Unseen < (Fight == EFight::None ? 5.f : 9.f)) // in the fight: from cover (which hides you too), or flanking to it
+	{
+		Engage(Me, Player, bSees, DeltaSeconds, AimTarget);
+		if (AimTarget && Dist < FireRange && FireCooldown <= 0.f)
 		{
 			FireCooldown = FireInterval;
 			const bool bHit = FMath::FRand() < HitChance;
@@ -190,6 +190,8 @@ void ACopController::Tick(float DeltaSeconds)
 	}
 	else if (bHasLastKnown)
 	{
+		Fight = EFight::None;
+		Replan = 0.f;
 		GoTo(LastKnown);
 		if (FVector::Dist2D(Me->GetActorLocation(), LastKnown) < 200.f) // lost them
 		{
@@ -201,5 +203,140 @@ void ACopController::Tick(float DeltaSeconds)
 	{
 		GoTo(PatrolTarget); // keep sweeping the streets while the heat is on
 		if (FVector::Dist2D(Me->GetActorLocation(), PatrolTarget) < 200.f) PickPatrolTarget();
+	}
+}
+
+// ---------------------------------------------------------------- the fight
+
+float ACopController::PickRole(const APawn* Player)
+{
+	// Everyone in this fight, nearest first. The nearest pins you down from where they are; the rest fan out to
+	// either side of that line, wider the further down the list.
+	const FVector At = Player->GetActorLocation();
+	TArray<const ACopController*> Squad;
+	for (TActorIterator<ACopController> It(GetWorld()); It; ++It)
+	{
+		const ACop* Other = Cast<ACop>(It->GetPawn());
+		if (It->bHasLastKnown && It->Unseen < 5.f && Other && !Other->IsDead() && FVector::Dist2D(Other->GetActorLocation(), At) < 6000.f) Squad.Add(*It);
+	}
+	Squad.Sort([&At](const ACopController& A, const ACopController& B)
+		{ return FVector::DistSquared2D(A.GetPawn()->GetActorLocation(), At) < FVector::DistSquared2D(B.GetPawn()->GetActorLocation(), At); });
+	const int32 Rank = FMath::Max(Squad.IndexOfByKey(this), 0);
+	const FVector Lead = (Squad.Num() ? Squad[0]->GetPawn() : GetPawn())->GetActorLocation() - At;
+	const float LeadYaw = FMath::RadiansToDegrees(FMath::Atan2(Lead.Y, Lead.X));
+	Flank = Rank == 0 ? 0 : (Rank % 2 ? 1 : -1);
+	return LeadYaw + Flank * (60.f + 30.f * ((Rank - 1) / 2)); // 60 degrees out, then 90, then 120
+}
+
+bool ACopController::FindCover(const FVector& Threat, float Bearing, float Spread, FVector& OutCover, FVector& OutPeek) const
+{
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const APawn* Me = GetPawn();
+	if (!Me) return false;
+	// On the navmesh; with none (a bare test world), on whatever ground is there.
+	auto Walkable = [this, Nav](const FVector& P, float Reach, FVector& Out)
+	{
+		FNavLocation On;
+		if (Nav && Nav->GetDefaultNavDataInstance()) { const bool bOk = Nav->ProjectPointToNavigation(P, On, FVector(Reach, Reach, 300.f)); Out = On.Location; return bOk; }
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByObjectType(Hit, P + FVector(0.f, 0.f, 300.f), P - FVector(0.f, 0.f, 300.f), FCollisionObjectQueryParams(ECC_WorldStatic))) return false;
+		Out = Hit.ImpactPoint;
+		return Hit.ImpactNormal.Z > 0.7f;
+	};
+	const FVector Eye = Threat + FVector(0.f, 0.f, 60.f); // Threat is a capsule's middle
+	// Seen or not as the game judges it (LineOfSightTo: the Visibility channel), not counting the two of you.
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(DLCover), false, Me);
+	Q.AddIgnoredActor(UGameplayStatics::GetPlayerPawn(this, 0));
+	auto Hidden = [&](const FVector& From) { return GetWorld()->LineTraceTestByChannel(From, Eye, ECC_Visibility, Q); };
+	float Best = TNumericLimits<float>::Max();
+	for (const float Range : { 650.f, 800.f, 950.f, 1100.f, 1250.f, 1400.f, 1550.f }) // 1.5 m apart: cover is often a car or a corner
+	{
+		for (int32 Step = -3; Step <= 3; ++Step)
+		{
+			const FVector Try = Threat + FRotator(0.f, Bearing + Step * Spread / 3.f, 0.f).Vector() * Range;
+			FVector On;
+			if (!Walkable(Try, 150.f, On)) continue;
+			if (FMath::PointDistToSegment(Threat * FVector(1, 1, 0), Me->GetActorLocation() * FVector(1, 1, 0), On * FVector(1, 1, 0)) < 400.f) continue; // not past you to get there
+			const FVector Body = On + FVector(0.f, 0.f, 90.f);
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, Body, Eye, ECC_Visibility, Q) || Hit.Distance > 250.f) continue; // in the open, or not up against anything
+			// Out to shoot: a step either side, round the corner or past the car.
+			const FVector Across = FVector::CrossProduct((Eye - Body).GetSafeNormal2D(), FVector::UpVector);
+			bool bPeek = false;
+			FVector Peek = FVector::ZeroVector;
+			for (const float Out : { 130.f, -130.f, 230.f, -230.f })
+			{
+				FVector P;
+				if (Walkable(On + Across * Out, 50.f, P) && !Hidden(P + FVector(0.f, 0.f, 155.f))) // his eyes: 92 to the capsule's middle, 64 above
+				{
+					Peek = P;
+					bPeek = true;
+					break;
+				}
+			}
+			if (!bPeek) continue;
+			const float Score = FVector::Dist2D(Me->GetActorLocation(), On) + FMath::Abs(Step) * 200.f; // close by, and on the bearing
+			if (Score < Best)
+			{
+				Best = Score;
+				OutCover = On;
+				OutPeek = Peek;
+			}
+		}
+	}
+	return Best < TNumericLimits<float>::Max();
+}
+
+void ACopController::Engage(APawn* Me, const APawn* Player, bool bSees, float DeltaSeconds, const AActor*& AimTarget)
+{
+	// Re-plan only when on the move: never pulled out of cover before he's had his look. (Replan is 0 on a fresh fight.)
+	Replan -= DeltaSeconds;
+	if (Replan <= 0.f && (Fight == EFight::None || Fight == EFight::ToCover))
+	{
+		Replan = FMath::FRandRange(2.5f, 3.5f);
+		const float Bearing = PickRole(Player);
+		FVector NewCover, NewPeek;
+		if (FindCover(LastKnown, Bearing, Flank ? 30.f : 60.f, NewCover, NewPeek))
+		{
+			if (Fight == EFight::None || FVector::Dist2D(NewCover, Cover) > 150.f) { Fight = EFight::ToCover; FightTime = 0.f; } // a better spot: move
+			Cover = NewCover;
+			PeekAt = NewPeek;
+		}
+		else
+		{
+			// Nowhere to hide: still come at you from the side, not down the middle.
+			Fight = EFight::None;
+			Cover = LastKnown + FRotator(0.f, Bearing, 0.f).Vector() * FireRange * 0.55f;
+		}
+	}
+
+	const FVector Here = Me->GetActorLocation();
+	auto Face = [&] { Me->SetActorRotation(FMath::RInterpConstantTo(Me->GetActorRotation(), FRotator(0.f, (LastKnown - Here).Rotation().Yaw, 0.f), DeltaSeconds, 360.f)); };
+	switch (Fight)
+	{
+	case EFight::ToCover:
+		GoTo(Cover, 20.f);
+		FightTime = Me->GetVelocity().Size2D() < 30.f ? FightTime + DeltaSeconds : 0.f; // standing still a second: as close as he'll get
+		if (FVector::Dist2D(Here, Cover) < 90.f || FightTime > 1.f) { Fight = EFight::InCover; FightTime = FMath::FRandRange(1.f, 2.2f); }
+		return;
+	case EFight::InCover:
+		StopMovement();
+		Face();
+		if ((FightTime -= DeltaSeconds) <= 0.f) { Fight = EFight::Peek; FightTime = FMath::FRandRange(2.2f, 3.f); } // a second to step out, then a look
+		return;
+	case EFight::Peek:
+		FightTime -= DeltaSeconds; // out there only so long, even if he can't quite reach the spot
+		if (!bSees && FVector::Dist2D(Here, PeekAt) > 60.f) GoTo(PeekAt, 20.f); // stepping out (seeing you is far enough)
+		else
+		{
+			StopMovement();
+			Face(); // he walked out sideways: turn to look, or you're never in his eyeline
+			if (bSees) AimTarget = Player;
+		}
+		if (FightTime <= 0.f) { Fight = EFight::ToCover; Replan = FMath::Min(Replan, 0.5f); } // back in; maybe somewhere better
+		return;
+	default:
+		if (FVector::Dist2D(Here, LastKnown) > FireRange * 0.6f || FVector::Dist2D(Here, Cover) > 200.f) GoTo(Cover);
+		else { StopMovement(); Face(); if (bSees) AimTarget = Player; }
 	}
 }

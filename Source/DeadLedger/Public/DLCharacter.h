@@ -134,6 +134,14 @@ private:
 
 	TWeakObjectPtr<AInteractable> Focus;
 	TWeakObjectPtr<class ADLCar> Car;
+	// Getting in: walk to the door, open it, sit in and pull it shut. Getting out: the same, the other way round.
+	enum class ECarStep : uint8 { None, ToDoor, Opening, Sitting, Driving, GettingOut };
+	ECarStep CarStep = ECarStep::None;
+	float CarStepTime = 0.f;
+	int32 CarDoor = 0;                       // which door: 0 the driver's, 1 the right
+	FTransform CarFrom;                      // where he was, in the car's cabin, when this step began
+	void CarTick(class ADLCar* Into, float DeltaSeconds);
+	void Seated(bool bOn);
 	bool bAiming = false;
 	bool bSprinting = false;
 	bool bArmed = true;

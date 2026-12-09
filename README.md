@@ -125,6 +125,9 @@ Tests (six: accuse, broadcast, heat, music, satchel, story). The story test fail
   - **Fabric.** Clothes use `M_Wool` (coats, tinted per person) and `M_Cotton`, built by `fabric.py` on the Cloth
     shading model with a twill weave and soft wrinkles from `make_fabric.py`. `refit_fabric.py` rebuilt the old flat
     materials into these.
+  - **Coat tails.** The skirts of the two coats are Chaos Cloth: free below the belt, most at the hem, held at the
+    belt and sleeves, kept off the legs by the mannequin's physics asset. `coat_cloth.py` adds it (run it again after
+    `import_people.py` or `refit_bodies.py`, which rebuild the coats without it). Street walkers turn it off.
   - **Eddie** wears Kellan's full MetaHuman body with the sample's fitted hoodie, cargo trousers and running shoes
     (`ReadyMade` in `DLMannequin.h`).
 
@@ -216,7 +219,8 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   the city), a quarter something for the satchel, the rest nothing. The same door always gives the same room. You
   can't go in while you're Wanted. The Pier 9 warehouse and the lighthouse keep their own insides.
 - **Your car** is parked outside Precinct 9: a big late-thirties sedan, blue with a cream canvas roof, chrome grille and
-  side pipes. E gets in and out; W/S drive and brake, A/D steer. It is a real vehicle in Jolt (below): four sprung
+  side pipes. E gets in and out: Locke walks to the driver's door (the other one if something's in the way), opens it,
+  sits down behind the wheel and pulls it shut, and gets out the same way. W/S drive and brake, A/D steer. It is a real vehicle in Jolt (below): four sprung
   wheels, rear drive, three gears and a light traction control. The body squats, dives and leans on its springs, the headlamps light the street and the tail lamps brighten on the brake. The
   engine is a straight six that climbs through three gears (`Tools/make_engine.py` makes the two loops). The car is a
   green car icon on the map ("Your car"), at the edge of the minimap when it's far off; mark it to get a route back.
@@ -360,11 +364,11 @@ recognises you and you are Wanted. In chapter 6 the whole force is told to look 
 | `DLCharacter` | Detective: camera, Enhanced Input built in code, interact, pistol, aim/death anims, health. |
 | `Interactable` → `Clue`, `Suspect`, `CabStand`, `RadioReceiver` | Things you press E or F on. The game mode spawns them from `DLStory`. |
 | `DLMannequin.h` | Shared body setup: UE5 Manny/Quinn, pistol on `HandGrip_R`, muzzle socket, aim input, MetaHuman face lookup. |
-| `DLAnimInstance` | Native locomotion, upper-body aim and one-off actions (`UDLAnimInstance`) and the copy-pose instance that carries MetaHuman heads. |
+| `DLAnimInstance` | Native locomotion, upper-body aim, foot IK and one-off actions (`UDLAnimInstance`) and the copy-pose instance that carries MetaHuman heads. |
 | `Bullet` | The visible bullet, muzzle flash and spark. Does the damage where it lands. Glow material: `Tools/make_tracer.py`. |
-| `Cop` + `CopController` | On duty: guard a corner or walk a beat (`DLStory::Beat`) → when Wanted, chase/shoot → search last-known. Navmesh (Recast) with Detour crowd steering, so cops step round each other; straight-line fallback. |
+| `Cop` + `CopController` | On duty: guard a corner or walk a beat (`DLStory::Beat`) → when Wanted, the nearest cop pins you and the others flank: each runs to cover (hidden from you, never past you), waits, steps out to shoot, ducks back → search last-known. Navmesh (Recast) with Detour crowd steering, so cops step round each other; straight-line fallback. |
 | `DLInterior` | Doors (found by the facade's door material), the rooms built behind them, and the things to search. |
-| `DLCar` | Locke's car: the detective rides hidden in it and his move keys steer it. Crashes: crunch, shake, bent lamps. |
+| `DLCar` | Locke's car: doors that swing on their hinges, a cabin with a bench and wheel; he sits in it and his move keys steer it. Crashes: crunch, shake, bent lamps. |
 | `DLJolt` | The Jolt world: the car, loose props, ragdolls, and the street copied in around them. |
 | `DLTraffic` | The city's traffic: lanes, corners, overtaking, and reacting to your car. |
 | `DLWalker` | People on the pavements, crossing on the zebras. |
@@ -397,12 +401,12 @@ VO and level art come from a team or a store. In priority order:
 
 1. **Level art.** The city is built in code. Swap in kit pieces (Fab / Megascans) and add rain (Niagara). Keep
    the street widths: the navmesh and sight lines depend on them.
-2. **Characters.** Faces and clothes are built in code and the faces move. Next: full MetaHumans, foot IK, Niagara
-   muzzle flash and impact effects.
+2. **Characters.** Faces and clothes are built in code and the faces move. Feet plant on kerbs (foot IK) and coat
+   tails swing (Chaos Cloth). Next: full MetaHumans, Niagara muzzle flash and impact effects.
 3. **Input assets.** Move the code-built bindings to `IA_`/`IMC_` assets so you get a rebind menu
    (see the `unreal-enhanced-input` skill).
-4. **Cop AI.** Port `CopController` to a Behavior Tree or StateTree with EQS cover once they need
-   flanking or radio calls (see the `unreal-behavior-trees` skill).
+4. **Cop AI.** Cover and flanking are in `CopController` as four C++ states. Port to a StateTree with EQS once
+   they need radio calls or more roles (see the `unreal-behavior-trees` skill).
 5. **Dialogue and UI.** Talks have press / sympathise / show choices, kept as data in `DLStory::Asks`. Move them to
    Ink or Yarn if the branching grows (`dialogue-systems` skill).
 6. **Audio.** The score is synthesized: have a composer re-record it with live strings and brass

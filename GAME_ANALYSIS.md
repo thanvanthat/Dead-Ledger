@@ -56,10 +56,10 @@ Legend: **[code]** I can do it in the project. **[asset]** needs art, sound or a
 | 1.2 | **Done.** **[code]** Pedestrians cross at corners and step back from a car | No one stands in the road; nobody is driven through |
 | 1.3 | **Done.** **[code]** Car damage you can see and hear: crunch sound, camera shake, dents in lamps only | Hitting a wall feels like a hit |
 | 1.3b | **Done.** **[code]** Real physics from Jolt: the car is a sprung four-wheel vehicle, bins and barrels can be knocked about, a downed cop falls as a ragdoll | Drive into barrels: they scatter; shoot a cop: he falls the way he was hit |
-| 1.4 | **[code]** Foot IK: feet plant on kerbs and stairs instead of floating | No floating feet on the 12 cm kerb |
-| 1.5 | **[code]** Getting in and out of the car: walk to the door, door opens, sit (now the detective just vanishes) | You see Locke get in |
-| 1.6 | **[code]** Coat tails that swing: Chaos Cloth on the coat skirts | Coats move when Locke turns and runs |
-| 1.7 | **[code]** Cop AI to StateTree, with cover and flanking | Cops don't run straight at you in the open |
+| 1.4 | **Done.** **[code]** Foot IK: feet plant on kerbs and stairs instead of floating (two-bone IK per leg, pelvis drops to the lower foot, feet tilt to the slope) | No floating feet on the 12 cm kerb |
+| 1.5 | **Done.** **[code]** Getting in and out of the car: walk to the door, door opens, sit (the other door if the near side is blocked; over the roof only if both are) | You see Locke get in |
+| 1.6 | **Done.** **[code]** Coat tails that swing: Chaos Cloth on the coat skirts (Locke, suspects and cops; walkers keep it off) | Coats move when Locke turns and runs |
+| 1.7 | **Done.** **[code]** Cop AI with cover and flanking: one cop pins you, the rest take cover out to the sides, step out to shoot and back in. Kept as four states in C++ rather than a StateTree asset: same behaviour, no editor-only asset to keep in step | Cops don't run straight at you in the open |
 
 ### 2. Characters and clothing
 
@@ -156,6 +156,5 @@ Check the licence of every file you use. Keep the licence text with it in `Sourc
 
 ## What I suggest next
 
-1. Logic and physics 1.4 to 1.7 (1.1 to 1.3 and Jolt physics are done).
-2. ACE-Step for more cues: the title and opening are done; explore, tension and chase could follow as stems.
-3. Rain (3.1) and the scene-driven music (5.2): the two biggest jumps in atmosphere you'll get from code alone.
+1. ACE-Step for more cues: the title and opening are done; explore, tension and chase could follow as stems.
+2. Rain (3.1) and the scene-driven music (5.2): the two biggest jumps in atmosphere you'll get from code alone.

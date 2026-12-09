@@ -36,6 +36,7 @@ struct FDLActionClips
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Refuse;
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Reload;
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Consume;
+	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Drive;   // sitting, hands on the wheel
 };
 
 // Runs on the animation thread. Game state is copied in PreUpdate.
@@ -62,6 +63,11 @@ struct FDLAnimProxy : public FAnimInstanceProxy
 	float Speed = 0.f, Direction = 0.f, AimPitch = 0.f;
 	bool bFalling = false, bAiming = false;
 
+	// Foot IK, from the ground under each foot (traced on the game thread). Component space, cm.
+	float FootLift[2] = {};             // left, right: how far the ground under the foot is above (+) or below the floor
+	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
+	float PelvisDrop = 0.f;             // the hips come down so the lower foot can reach
+
 	// Animation-thread state.
 	float Phase = 0.f, Clock = 0.f, AimAlpha = 0.f;
 	float ActionTime = 0.f, ActionW = 0.f;
@@ -71,15 +77,19 @@ struct FDLAnimProxy : public FAnimInstanceProxy
 private:
 	float SprintWeight() const;
 	void BlendAction(FPoseContext& Output) const;
+	void PlantFeet(FPoseContext& Output) const;
+	void TraceFeet(const UAnimInstance* Anim, float DeltaSeconds);
 };
 
 // Locomotion with an upper-body aim layer, all in C++ (no Anim Blueprint):
 // - unarmed walk/jog in 8 directions, crossfading to the pistol walk/jog set while aiming,
 //   so the arms hold the gun up while the legs strafe;
 // - AO_Pistol aim offset bends the spine to the aim pitch;
-// - sprint, and one-off actions (pick up, shoot, get hit, talk) blended on top.
-// ponytail: no foot IK and no sync markers (gait clips share one phase). Move to an ABP with
-// Control Rig foot IK when the art team takes over animation.
+// - sprint, and one-off actions (pick up, shoot, get hit, talk) blended on top;
+// - foot IK: each foot is traced to the ground and the leg bent to reach it (two-bone IK), the hips dropped
+//   for the lower foot, the foot tilted to the slope. A kerb or a stair no longer leaves a foot in the air.
+// ponytail: no sync markers (gait clips share one phase). Move to an ABP with Control Rig when the art
+// team takes over animation.
 UCLASS()
 class DEADLEDGER_API UDLAnimInstance : public UAnimInstance
 {
@@ -101,6 +111,7 @@ public:
 	// Plays Clip once over the locomotion, or loops it for Duration seconds. Upper-body actions leave
 	// the legs alone; the others give the legs back as soon as the character moves.
 	void Play(UAnimSequence* Clip, bool bUpperBody, float Duration = 0.f);
+	void Stop() { Action = nullptr; ++ActionSerial; } // back to the locomotion, blended
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> Action;
 	float ActionDuration = 0.f;
 	bool bActionUpper = false;

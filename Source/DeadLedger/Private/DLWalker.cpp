@@ -24,6 +24,7 @@ ADLWalker::ADLWalker()
 	Move->bUseRVOAvoidance = true; // step round each other
 	Move->AvoidanceConsiderationRadius = 300.f;
 	DLMannequin::SetupBody(GetMesh(), DLMannequin::EOutfit::CoatBroad, 92.f);
+	GetMesh()->bDisableClothSimulation = true; // the coat tails swing on the people you talk to, not on a street full of walkers
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 }
 

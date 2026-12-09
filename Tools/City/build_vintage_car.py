@@ -152,3 +152,93 @@ wheels = [((c - centre) * scale).round(1).tolist() for c in road_c]
 json.dump({"wheels": wheels, "radius": round(radius * scale, 1), "lamps": lamps,
            "size": ((hi - lo) * scale).round(1).tolist()}, open(W + "vintage_car.json", "w"), indent=1)
 print("wheels", wheels, "radius", round(radius * scale, 1)); print("lamps", lamps); print("size", ((hi - lo) * scale).round(1).tolist())
+
+# ---------------------------------------------------------------- doors and cabin (ADLCar: Locke opens his door and gets in)
+# The front doors are clean panels in the model: x -87..22.6 cm, z 50..174, at |y| 60..74, paint plus the chrome of the
+# window frame and the handle. Each becomes its own mesh, pivoted on its hinge at the front edge. What you see of the
+# car (VintageShell) is the body without them, with a plain cabin behind: dark walls facing in, a bench seat, a wheel.
+# VintageBody stays whole: it is the car's collision.
+DOOR = dict(x=(-89.0, 24.0), z=(48.0, 176.0))
+HINGE_X = 22.6
+
+
+def door_tris(v, t, slot_of, side):
+    p = v[t]
+    inside = np.all((p[:, :, 0] > DOOR["x"][0]) & (p[:, :, 0] < DOOR["x"][1]) & (p[:, :, 2] > DOOR["z"][0]) & (p[:, :, 2] < DOOR["z"][1])
+                    & (p[:, :, 1] * side > 60), axis=1)
+    return inside & np.isin(slot_of, [2, 4])  # paint and chrome; the roof's canvas stays
+
+
+def box(lo, hi, inward):
+    """Six quads; their faces point out of the box, or into it."""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    c = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]  # -x +x -y +y -z +z
+    tris = []
+    for a, b, cc, d in quads:
+        tris += [(a, b, cc), (a, cc, d)]
+    tris = np.array(tris)
+    centre = (lo + hi) / 2
+    f = np.cross(c[tris[:, 2]] - c[tris[:, 0]], c[tris[:, 1]] - c[tris[:, 0]])  # outward in Unreal's winding
+    out = np.einsum("ij,ij->i", f, c[tris].mean(1) - centre) > 0
+    tris[out == inward] = tris[out == inward][:, ::-1]
+    return c, tris
+
+
+def part_json(v, t, slots_per_tri, name, origin=(0, 0, 0)):
+    """Flat-shaded (each triangle its own corners): fine for the boxes, and the doors keep the body's normals below."""
+    v = v - np.asarray(origin, float)
+    used = sorted(set(slots_per_tri.tolist()))
+    json.dump({"v": v.round(2).tolist(), "n": NRM[name].round(3).tolist(), "uv": UVS[name].round(4).tolist(), "t": t.tolist(),
+               "m": np.searchsorted(used, slots_per_tri).tolist(), "slots": used}, open(W + "city_" + name + ".json", "w"))
+    print(name, len(v), "verts", len(t), "tris")
+
+
+NRM, UVS = {}, {}
+bd = json.load(open(W + "city_VintageBody.json"))
+bv, bn, buv, bt = np.array(bd["v"]), np.array(bd["n"]), np.array(bd["uv"]), np.array(bd["t"])
+bslot = np.array(bd["slots"])[np.array(bd["m"])]
+keep = np.ones(len(bt), bool)
+hinges = {}
+for side, name in ((-1, "VintageDoorL"), (1, "VintageDoorR")):
+    sel = door_tris(bv, bt, bslot, side)
+    keep &= ~sel
+    used = np.unique(bt[sel]); remap = -np.ones(len(bv), int); remap[used] = np.arange(len(used))
+    hinge = np.array([HINGE_X, side * float(np.abs(bv[used][bv[used][:, 0] > HINGE_X - 6][:, 1]).max()), 0.0])
+    hinges[name] = hinge.round(1).tolist()
+    NRM[name], UVS[name] = bn[used], buv[used]
+    part_json(bv[used], remap[bt[sel]], bslot[sel], name, hinge)
+
+# The cabin: walls just inside the doors, floor, roof lining, firewall and back; a bench seat and a wheel.
+pieces = [(box((-115, -57, 47), (23.5, 57, 172), True), 1),       # the cabin, seen from inside
+          (box((-100, -54, 47), (-55, 54, 84), False), 3),      # bench cushion: Locke's hips at 92 (DLCar.h Seat)
+          (box((-112, -54, 47), (-100, 54, 132), False), 3),    # bench back
+          (box((10, -56, 88), (23, 56, 116), False), 1)]         # dashboard
+ring = []
+for i in range(20):  # steering wheel: a 38 cm ring, tipped back toward the driver
+    a0, a1 = 2 * np.pi * i / 20, 2 * np.pi * (i + 1) / 20
+    rot = lambda a, r: np.array([-38 - np.sin(a) * r * 0.45, -30 + np.cos(a) * r, 126 + np.sin(a) * r * 0.9])  # where his hands are
+    for (u0, u1) in ((19, 17), ):
+        q = [rot(a0, u0), rot(a1, u0), rot(a1, u1), rot(a0, u1)]
+        ring.append(np.array(q))
+cv, ct, cs, cn = [], [], [], []
+count = 0
+for (c, tris), slot in pieces:
+    pv = c[tris].reshape(-1, 3); f = np.cross(pv[2::3] - pv[0::3], pv[1::3] - pv[0::3])
+    n = np.repeat(f / np.linalg.norm(f, axis=1, keepdims=True), 3, axis=0)
+    cv.append(pv); cn.append(n); ct.append(np.arange(len(pv)).reshape(-1, 3) + count); cs.append(np.full(len(tris), slot)); count += len(pv)
+for q in ring:  # both faces, so it reads from either side
+    for tri in ((0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)):
+        pv = q[list(tri)]; f = np.cross(pv[2] - pv[0], pv[1] - pv[0])
+        cv.append(pv); cn.append(np.repeat([f / np.linalg.norm(f)], 3, axis=0)); ct.append(np.arange(3).reshape(1, 3) + count); cs.append([1]); count += 3
+cv, cn, ct, cs = np.vstack(cv), np.vstack(cn), np.vstack(ct), np.concatenate(cs)
+
+# The shell: the body without its doors, plus the cabin.
+used = np.unique(bt[keep]); remap = -np.ones(len(bv), int); remap[used] = np.arange(len(used))
+sv = np.vstack([bv[used], cv]); st = np.vstack([remap[bt[keep]], ct + len(used)]); ss = np.concatenate([bslot[keep], cs])
+NRM["VintageShell"], UVS["VintageShell"] = np.vstack([bn[used], cn]), np.vstack([buv[used], np.full((len(cv), 2), 0.5)])
+part_json(sv, st, ss, "VintageShell")
+car = json.load(open(W + "vintage_car.json"))
+car["door_hinges"] = hinges
+json.dump(car, open(W + "vintage_car.json", "w"), indent=1)
+print("door hinges", hinges)

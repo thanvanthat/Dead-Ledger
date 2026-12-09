@@ -1,6 +1,7 @@
 #include "DLAnimInstance.h"
 #include "DLFace.h"
 #include "AnimationRuntime.h"
+#include "TwoBoneIK.h"
 #include "BonePose.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -77,6 +78,7 @@ UDLAnimInstance::UDLAnimInstance()
 			Actions.Refuse = Ual(TEXT("Idle_No_Loop"));
 			Actions.Reload = Ual(TEXT("Pistol_Reload"));
 			Actions.Consume = Ual(TEXT("Consume"));
+			Actions.Drive = Ual(TEXT("Driving_Loop"));
 		}
 	} Clips;
 	Unarmed = Clips.Unarmed;
@@ -131,6 +133,85 @@ void FDLAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 			bFalling = Char->GetCharacterMovement()->IsFalling();
 		}
 	}
+	TraceFeet(Anim, DeltaSeconds);
+}
+
+// Game thread. The feet of last frame's pose say where to look; the ground there, against the floor the capsule
+// stands on (the mesh's origin), says how far each foot has to reach.
+void FDLAnimProxy::TraceFeet(const UAnimInstance* Anim, float DeltaSeconds)
+{
+	static const FName Feet[2] = { TEXT("foot_l"), TEXT("foot_r") };
+	const USkeletalMeshComponent* Mesh = Anim->GetSkelMeshComponent();
+	const ACharacter* Char = Cast<ACharacter>(Anim->TryGetPawnOwner());
+	const bool bOn = Mesh && Char && Char->GetMesh() == Mesh && Ragdoll.IsEmpty() && !bFalling
+		&& Char->GetCharacterMovement()->IsMovingOnGround() && Mesh->WasRecentlyRendered(0.25f);
+	const FTransform ToWorld = bOn ? Mesh->GetComponentTransform() : FTransform::Identity;
+	const float Floor = ToWorld.GetLocation().Z;
+	float Want[2] = {};
+	FVector WantNormal[2] = { FVector::UpVector, FVector::UpVector };
+	for (int32 i = 0; bOn && i < 2; ++i)
+	{
+		const FVector Foot = Mesh->GetSocketLocation(Feet[i]);
+		FHitResult Hit;
+		const FCollisionQueryParams Q(SCENE_QUERY_STAT(DLFootIK), false, Char);
+		// Static ground only: kerbs, steps, piers. Not people, cars or loose props.
+		if (Char->GetWorld()->LineTraceSingleByObjectType(Hit, FVector(Foot.X, Foot.Y, Floor + 50.f), FVector(Foot.X, Foot.Y, Floor - 55.f), FCollisionObjectQueryParams(ECC_WorldStatic), Q)
+			&& Hit.ImpactNormal.Z > 0.7f) // a wall face is not a floor
+		{
+			Want[i] = FMath::Clamp(Hit.ImpactPoint.Z - Floor, -45.f, 45.f);
+			WantNormal[i] = ToWorld.InverseTransformVectorNoScale(Hit.ImpactNormal);
+		}
+	}
+	const float WantDrop = FMath::Min3(Want[0], Want[1], 0.f);
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FootLift[i] = FMath::FInterpTo(FootLift[i], Want[i], DeltaSeconds, 18.f);
+		FootNormal[i] = FMath::VInterpTo(FootNormal[i], WantNormal[i], DeltaSeconds, 12.f).GetSafeNormal();
+	}
+	PelvisDrop = FMath::FInterpTo(PelvisDrop, WantDrop, DeltaSeconds, 12.f);
+}
+
+void FDLAnimProxy::PlantFeet(FPoseContext& Output) const
+{
+	static const FName Legs[2][3] = { { TEXT("thigh_l"), TEXT("calf_l"), TEXT("foot_l") }, { TEXT("thigh_r"), TEXT("calf_r"), TEXT("foot_r") } };
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	auto Find = [&Bones](FName Name)
+	{
+		const int32 MeshIndex = Bones.GetPoseBoneIndexForBoneName(Name);
+		return MeshIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+	};
+	const FCompactPoseBoneIndex Pelvis = Find(TEXT("pelvis"));
+	if (!Pelvis.IsValid()) return;
+
+	FCSPose<FCompactPose> CS;
+	CS.InitPose(Output.Pose);
+	TArray<FBoneTransform> Set;
+	FTransform Hips = CS.GetComponentSpaceTransform(Pelvis);
+	Hips.AddToTranslation(FVector(0.f, 0.f, PelvisDrop));
+	Set.Add(FBoneTransform(Pelvis, Hips));
+	CS.SafeSetCSBoneTransforms(Set);
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FCompactPoseBoneIndex Thigh = Find(Legs[i][0]), Calf = Find(Legs[i][1]), Foot = Find(Legs[i][2]);
+		if (!Thigh.IsValid() || !Calf.IsValid() || !Foot.IsValid()) continue;
+		FTransform T = CS.GetComponentSpaceTransform(Thigh), C = CS.GetComponentSpaceTransform(Calf), F = CS.GetComponentSpaceTransform(Foot);
+		// The knee keeps bending the way it bends now; a straight leg bends forward (+Y is the way the mesh faces).
+		FVector Knee = C.GetLocation() - (T.GetLocation() + F.GetLocation()) * 0.5f;
+		Knee = Knee.SizeSquared() > 1.f ? Knee.GetSafeNormal() : FVector(0.f, 1.f, 0.f);
+		const FVector Target = F.GetLocation() + FVector(0.f, 0.f, FootLift[i] - PelvisDrop);
+		AnimationCore::SolveTwoBoneIK(T, C, F, C.GetLocation() + Knee * 100.f, Target, false, 1.0, 1.0);
+		// Lay the sole on the slope, at most 25 degrees.
+		const FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, FootNormal[i]);
+		const float Angle = Tilt.GetAngle();
+		const float Max = FMath::DegreesToRadians(25.f);
+		F.SetRotation((Angle > Max ? FQuat::Slerp(FQuat::Identity, Tilt, Max / Angle) : Tilt) * F.GetRotation());
+		Set.Reset();
+		Set.Add(FBoneTransform(Thigh, T));
+		Set.Add(FBoneTransform(Calf, C));
+		Set.Add(FBoneTransform(Foot, F));
+		CS.SafeSetCSBoneTransforms(Set);
+	}
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Output.Pose);
 }
 
 // Above the jog, straight ahead only: there is one sprint clip.
@@ -262,6 +343,7 @@ bool FDLAnimProxy::Evaluate(FPoseContext& Output)
 			Output.Pose.NormalizeRotations();
 		}
 	}
+	if (FMath::Abs(FootLift[0]) + FMath::Abs(FootLift[1]) > 0.2f) PlantFeet(Output);
 	return true;
 }
 

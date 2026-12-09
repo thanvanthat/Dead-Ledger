@@ -34,6 +34,14 @@ ADLCar::ADLCar()
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Wheels.Add(W);
 	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UStaticMeshComponent* D = CreateDefaultSubobject<UStaticMeshComponent>(i ? TEXT("DoorRight") : TEXT("DoorLeft"));
+		D->SetupAttachment(Body);
+		D->SetRelativeLocation(DLVintage::Hinge[i]);
+		D->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Doors.Add(D);
+	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const float Y = Side ? 1.f : -1.f;
@@ -67,6 +75,9 @@ void ADLCar::BeginPlay()
 	AActor::BeginPlay(); // the car keeps its own paint
 	UStaticMesh* Shell = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/SM_VintageBody.SM_VintageBody"));
 	UStaticMesh* Wheel = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/SM_VintageWheel.SM_VintageWheel"));
+	UStaticMesh* Seen = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/SM_VintageShell.SM_VintageShell")); // doors cut out
+	UStaticMesh* DoorMesh[2] = { LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/SM_VintageDoorL.SM_VintageDoorL")),
+		LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Vehicles/SM_VintageDoorR.SM_VintageDoorR")) };
 	const bool bVintage = Shell != nullptr;
 	if (!bVintage) // never an invisible car: fall back on the old street sedan (Vehicles not cooked?)
 	{
@@ -78,7 +89,9 @@ void ADLCar::BeginPlay()
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
 	Mesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); // the chase camera sits behind it, not inside it
 	Mesh->SetVisibility(!bVintage);                              // the solid shell: Body is the one you see
-	Body->SetStaticMesh(bVintage ? Shell : nullptr);
+	const bool bDoors = bVintage && Seen && DoorMesh[0] && DoorMesh[1];
+	Body->SetStaticMesh(bVintage ? (bDoors ? Seen : Shell) : nullptr);
+	for (int32 i = 0; i < 2; ++i) Doors[i]->SetStaticMesh(bDoors ? DoorMesh[i] : nullptr);
 	for (UStaticMeshComponent* W : Wheels) W->SetStaticMesh(Wheel);
 	const int32 Glass = Body->GetMaterialIndex(TEXT("Slot6"));
 	if (Glass != INDEX_NONE) LampGlass = Body->CreateDynamicMaterialInstance(Glass);
@@ -144,16 +157,22 @@ void ADLCar::SetDriven(bool bOn)
 	HeadRight->SetIntensity(bOn ? 900.f : 0.f);
 }
 
-FVector ADLCar::SeatOutside() const
+int32 ADLCar::DoorSide() const
 {
-	// The driver's door, unless that side is a wall; then the other door.
-	const FVector Left = GetActorLocation() - GetActorRightVector() * 190.f + FVector(0.f, 0.f, 100.f);
-	const FVector Right = GetActorLocation() + GetActorRightVector() * 190.f + FVector(0.f, 0.f, 100.f);
-	FCollisionQueryParams Q(SCENE_QUERY_STAT(DLCarSeat), false, this);
+	// The driver's door, unless that side is a wall or another car; then the other door.
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(DLCarDoor), false, this);
 	const FCollisionShape Person = FCollisionShape::MakeCapsule(36.f, 90.f);
-	for (const FVector& At : { Left, Right })
-		if (!GetWorld()->OverlapBlockingTestByChannel(At, FQuat::Identity, ECC_Pawn, Person, Q)) return At;
-	return GetActorLocation() + FVector(0.f, 0.f, 260.f); // boxed in: out through the roof
+	for (int32 Side = 0; Side < 2; ++Side)
+		if (!GetWorld()->OverlapBlockingTestByChannel(DoorSpot(Side).GetLocation() + FVector(0.f, 0.f, 100.f), FQuat::Identity, ECC_Pawn, Person, Q)) return Side;
+	return INDEX_NONE;
+}
+
+FTransform ADLCar::DoorSpot(int32 Side) const
+{
+	// Just behind the door as it swings out (it is 109 cm long and opens 65 degrees), facing in, in reach of the handle.
+	const float Y = Side ? 1.f : -1.f;
+	const FVector Local(-90.f, Y * 135.f, 0.f);
+	return FTransform(FRotator(0.f, GetActorRotation().Yaw + (Side ? -90.f : 90.f), 0.f), GetActorTransform().TransformPosition(Local));
 }
 
 void ADLCar::Tick(float DeltaSeconds)
@@ -175,6 +194,12 @@ void ADLCar::Tick(float DeltaSeconds)
 	if (Jolt) Jolt->DriveCar(Throttle, SteerAngle / MaxSteer, Brake, bDriven ? 0.f : 1.f);
 
 	Engine(Held.X, bJolt && bDriven ? State.Rpm : 0.f, Dt);
+	for (int32 i = 0; i < 2; ++i) // a door swings out on its hinge, 65 degrees, in about half a second
+	{
+		DoorOpen[i] = FMath::FInterpConstantTo(DoorOpen[i], DoorWant[i], Dt, 2.2f);
+		const float Ease = FMath::InterpEaseInOut(0.f, 1.f, DoorOpen[i], 2.f);
+		Doors[i]->SetRelativeRotation(FRotator(0.f, (i ? -65.f : 65.f) * Ease, 0.f));
+	}
 	Show(Held.X, bJolt ? State.WheelDrop : nullptr, Dt);
 	if (!Jolt) return;
 	for (const FDLJoltCrash& C : Jolt->TakeCrashes())
