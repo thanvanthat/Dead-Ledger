@@ -82,6 +82,7 @@ public:
 
 	// Conversations. After the lines, Locke chooses how to go on (DLStory::Asks).
 	void StartTalk(ASuspect* With);
+	const struct FDLTalk* CatchableLie(FName Who) const; // the lie talk Locke can break with Who now, if any
 	void NextLine();
 	FString TalkSpeaker() const;
 	FString TalkText() const;

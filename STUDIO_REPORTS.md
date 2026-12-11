@@ -93,7 +93,7 @@ Everything else waits until a playtest says it's needed.
 | 5–6. Collect, record | Satchel | Fine; "Examine" doesn't let you turn and read the object |
 | 7–8. Correlate, hypothesise | 5 deductions, fixed pairs | Few; no place to think (a board) |
 | 9–10. Question, interrogate | Press / sympathise / show | Good base |
-| 11. Confront contradictions | Missing | **Biggest design gap**: nobody's story can be caught out |
+| 11. Confront contradictions | **Done (11 Dec)** | Two lies: Cole's desk (gate log, ch. 1), Ashby's kettle (call book, ch. 4). Statements in the satchel; test `DeadLedger.Lies` |
 | 12. Reconstruct | Missing | No moment where the player rebuilds the night |
 | 13. Accuse | 3 points against one person | **A count, not a deduction** |
 | 14. Consequences | Four endings, Inez remembers | Good |
@@ -324,7 +324,7 @@ No new skills need installing. Skills are read when a task fits, not all at once
 |---|---|---|---|---|
 | **0. Close out** (now) | Build the clue changes; tests; package; launch; commit walkers, tail, rooms, clue finding | Nothing | Low | 12 tests pass; new build in `Game/`; pushed |
 | **1. Demo-quality chapter 1** | Chapter 1 played cold without markers; fix what confuses; Eddie's clothes; credits screen with the car's CC-BY credit; replace or confirm the 3 unknown-licence asset sets. *11 Dec: Eddie, credits, Jolt licence file and the gate arm done; all 8 clues photographed from 5 m and visible; licences and the human playtest still open* | Phase 0 | Low–Medium | A 5-person playtest: nobody stuck over 3 minutes; no unknown-licence asset left |
-| **2. Contradictions** (B) | Statements data; Show-statement choice; satchel page; 2 contradictions in chapters 1–2, then 1 per later chapter | Phase 1 | Medium | Story test proves each is fair; playtesters catch at least one unprompted |
+| **2. Contradictions** (B), first two **done 11 Dec** | Statements data; Show-statement choice; satchel page; 2 contradictions in chapters 1–2, then 1 per later chapter | Phase 1 | Medium | Story test proves each is fair; playtesters catch at least one unprompted |
 | **3. Arrest by reasoning** (C) | Clue roles; arrest screen; `Accuse` test rewritten | Phase 2 (statements can be evidence) | Medium | All four endings still reachable (tests); a wrong charge explains what's missing |
 | **4. Deduction board** (D) | Board UI; pins and links saved; 12 deductions | Phase 3 | Medium–High | Gamepad playthrough; save and load keep the board |
 | **5. Reconstruction** (E) + case review (H) | Pier 9 night in order; end-of-case summary | Phase 4 | Medium | Tests; playtest |

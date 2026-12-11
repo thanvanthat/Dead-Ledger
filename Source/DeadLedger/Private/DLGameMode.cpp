@@ -496,8 +496,10 @@ void ADLGameMode::Ride(const FVector2D& To, const FString& Name)
 void ADLGameMode::StartTalk(ASuspect* With)
 {
 	const FDLTalk* Next = With ? DLStory::TalkFor(With->SuspectId, Chapter) : nullptr;
+	const FDLTalk* Lie = With ? CatchableLie(With->SuspectId) : nullptr;
+	if (Lie) Next = Lie; // a lie Locke can break comes first, even past a shut mouth
 	if (!IsPlaying() || !Next) return;
-	if (Knows(*FString::Printf(TEXT("shut_%s_%d"), *With->SuspectId.ToString(), Chapter))) // asked the wrong way this chapter
+	if (!Lie && Knows(*FString::Printf(TEXT("shut_%s_%d"), *With->SuspectId.ToString(), Chapter))) // asked the wrong way this chapter
 	{
 		ShowMessage(FString::Printf(TEXT("%s has nothing more to say to you for now."), *With->DisplayName), 4.f);
 		return;
@@ -532,6 +534,18 @@ void ADLGameMode::StartTalk(ASuspect* With)
 	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) PC->SetViewTarget(Cinematic);
 	PlayLine();
+}
+
+const FDLTalk* ADLGameMode::CatchableLie(FName Who) const
+{
+	for (const FDLLie& L : DLStory::Lies())
+	{
+		const FDLTalk* K = DLStory::Talks().FindByPredicate([&L](const FDLTalk& X) { return X.Id == L.Talk; });
+		const TArray<const FDLAsk*> Catch = DLStory::AsksFor(L.Talk);
+		if (K && K->With == Who && Catch.Num() && !Knows(L.Talk) && Knows(Catch[0]->Shows)
+			&& L.Heard.ContainsByPredicate([this](FName H) { return Knows(H); })) return K;
+	}
+	return nullptr;
 }
 
 float ADLGameMode::SayLine(const FString& Key, FName Who, const TCHAR* Text) const
@@ -634,6 +648,7 @@ void ADLGameMode::FinishTalk()
 			ShowMessage(TEXT("Ashby tips his hat and walks off into the dark.\nTAIL HIM: keep your distance, stay among people, and don't be in his sight when he looks back."), 10.f);
 	}
 	if (A) Learn(*FString::Printf(TEXT("%s_%d"), *Done->Id.ToString(), DLStory::AsksFor(Done->Id).IndexOfByKey(A))); // the story remembers what Locke said
+	if (With && DLStory::LieIn(Done->Id)) Known.Remove(*FString::Printf(TEXT("shut_%s_%d"), *With->SuspectId.ToString(), Chapter)); // caught out, they talk again
 	if (A && A->Gives == TEXT("confess"))
 	{
 		Learn(Done->Id);

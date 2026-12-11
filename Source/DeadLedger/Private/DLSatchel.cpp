@@ -34,6 +34,18 @@ void ADLHUD::FillSatchel(const ADLGameMode* GM)
 	for (const FName& Id : GM->Known) if (const FDLClue* C = DLStory::Clue(Id)) Add(Id, C->Icon, C->Name, C->Text, 1, 1);
 	for (const FDLTape& T : DLStory::Tapes()) if (GM->Knows(T.Id)) Add(T.Id, 10, T.Name, T.Text, 1, 2);
 	for (const FDLDeduction& D : DLStory::Deductions()) if (GM->Knows(D.Id)) Add(D.Id, 6, D.Name, D.Text, 1, 2);
+	for (const FDLLie& L : DLStory::Lies()) // statements Locke has heard, and whether they held
+	{
+		if (!L.Heard.ContainsByPredicate([GM](FName H) { return GM->Knows(H); })) continue;
+		const FDLAsk* Catch = DLStory::AsksFor(L.Talk)[0];
+		const FDLClue* By = DLStory::Clue(Catch->Shows);
+		const FDLClue* Got = DLStory::Clue(Catch->Gives);
+		const FString State = GM->Knows(L.Talk) ? FString::Printf(TEXT("BROKEN by the %s. What they admitted is in your evidence: %s."), By->Name, Got->Name)
+			: GM->Knows(By->Id) ? FString(TEXT("You have something that says otherwise. Talk to them again."))
+			: FString(TEXT("Nothing says otherwise. Yet."));
+		FTile& T = Tiles.AddDefaulted_GetRef();
+		T.Id = L.Talk; T.Icon = 11; T.Name = TEXT("A statement"); T.Text = FString(L.Said) + TEXT("\n\n") + State; T.Count = 1; T.Section = 2;
+	}
 	for (FTile& T : Tiles) if (const FTile* Was = Old.FindByPredicate([&T](const FTile& O) { return O.Id == T.Id; })) T.Box = Was->Box;
 }
 
@@ -46,7 +58,7 @@ void ADLHUD::DrawSatchel(ADLGameMode* GM, const FBox2D& Area)
 	const float Cell = 104.f * S, Gap = 10.f * S;
 	const int32 Cols = 8;
 	const float GridW = Cols * (Cell + Gap);
-	static const TCHAR* Titles[] = { TEXT("SUPPLIES"), TEXT("EVIDENCE"), TEXT("TAPES AND CONCLUSIONS") };
+	static const TCHAR* Titles[] = { TEXT("SUPPLIES"), TEXT("EVIDENCE"), TEXT("TAPES, STATEMENTS AND CONCLUSIONS") };
 	float Y = Area.Min.Y;
 	for (int32 Section = 0; Section < 3; ++Section)
 	{

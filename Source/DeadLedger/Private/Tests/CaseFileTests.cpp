@@ -124,7 +124,7 @@ bool FDeadLedgerStoryTest::RunTest(const FString& Parameters)
 	for (const FDLTalk& K : DLStory::Talks())
 	{
 		const TArray<const FDLAsk*> Asks = DLStory::AsksFor(K.Id);
-		if (Asks.Num()) TestTrue(K.Id.ToString() + TEXT(" always has a choice open"), Asks.ContainsByPredicate([](const FDLAsk* A) { return A->Shows.IsNone(); }));
+		if (Asks.Num() && !DLStory::LieIn(K.Id)) TestTrue(K.Id.ToString() + TEXT(" always has a choice open"), Asks.ContainsByPredicate([](const FDLAsk* A) { return A->Shows.IsNone(); }));
 		for (int32 n = 0; n < Asks.Num(); ++n)
 		{
 			const FString Key = FString::Printf(TEXT("%s_ask%d"), *K.Id.ToString(), n);
@@ -180,6 +180,39 @@ bool FDeadLedgerStoryTest::RunTest(const FString& Parameters)
 		for (int32 i = 1; i < Way.Num(); ++i) Length += FVector2D::Distance(Way[i - 1], Way[i]);
 		TestTrue(FString::Printf(TEXT("a way to %s"), Place.Name), Way.Num() >= 2 && Length < 200000.f && Length >= FVector2D::Distance(FVector2D(0, -2000), Place.At) - 1.f);
 		TestTrue(FString::Printf(TEXT("%s is on the map"), Place.Name), FBox2D(FVector2D(-48000, -25000), FVector2D(48000, 71000)).IsInside(Place.At));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDeadLedgerLiesTest, "DeadLedger.Lies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// Every lie can be heard, broken by a clue Locke can hold by then, and gives evidence; nobody opens a lie by chance.
+bool FDeadLedgerLiesTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("there are lies to catch"), DLStory::Lies().Num() >= 2);
+	for (const FDLLie& L : DLStory::Lies())
+	{
+		const FString Id = L.Talk.ToString();
+		const FDLTalk* K = DLStory::Talks().FindByPredicate([&L](const FDLTalk& X) { return X.Id == L.Talk; });
+		const TArray<const FDLAsk*> Asks = DLStory::AsksFor(L.Talk);
+		if (!TestTrue(Id + TEXT(" is a talk with one catch"), K && Asks.Num() == 1 && Asks[0]->Kind == EDLAsk::Catch)) continue;
+		const FDLClue* By = DLStory::Clue(Asks[0]->Shows);
+		const FDLClue* Got = DLStory::Clue(Asks[0]->Gives);
+		TestTrue(Id + TEXT(" is broken by a clue in the street"), By && !By->bSaid);
+		TestTrue(Id + TEXT(" gives evidence against the liar"), Got && Got->bSaid && Got->Against == K->With && Got->Weight > 0);
+		TestFalse(Id + TEXT(" never shuts anyone up"), Asks[0]->bShut);
+		for (const FName& H : L.Heard)
+		{
+			FString Talk = H.ToString(), Index;
+			const FDLTalk* Said = DLStory::Talks().FindByPredicate([&H](const FDLTalk& X) { return X.Id == H; });
+			if (!Said && H.ToString().Split(TEXT("_"), &Talk, &Index, ESearchCase::IgnoreCase, ESearchDir::FromEnd))
+				Said = DLStory::AsksFor(*Talk).IsValidIndex(FCString::Atoi(*Index)) ? DLStory::Talks().FindByPredicate([&Talk](const FDLTalk& X) { return X.Id == FName(*Talk); }) : nullptr;
+			TestTrue(Id + TEXT(" is heard in ") + H.ToString(), Said && Said->With == K->With && !DLStory::LieIn(Said->Id));
+		}
+		for (const FDLCast& Who : DLStory::Cast())
+			for (int32 c = 1; c <= DLStory::Chapters().Num(); ++c)
+				if (const FDLTalk* T = DLStory::TalkFor(Who.Id, c)) TestFalse(TEXT("TalkFor never picks ") + Id, T->Id == L.Talk);
 	}
 	return true;
 }

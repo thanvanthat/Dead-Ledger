@@ -185,6 +185,10 @@ const TArray<FDLTalk>& Talks()
 			{ T("pell"), T("Not by me. That winter I was in the sanatorium with my chest. Somebody else had my desk, and my stamp.") },
 			{ T("locke"), T("Who?") },
 			{ T("pell"), T("Whoever the Infirmary sent. Forty beds and two doctors. Work it out.") } } },
+
+		// Lies Locke reads back once he can break them (Lies()). TalkFor never picks these.
+		{ "talk_cole_lie", "cole", 1, { { T("locke"), T("You told me you were on the desk, with forty witnesses.") } } },
+		{ "talk_ashby_lie", "ashby", 4, { { T("locke"), T("You told me you'd only just put the kettle on when dispatch rang.") } } },
 	};
 	return All;
 }
@@ -210,6 +214,9 @@ const TArray<FDLAsk>& Asks()
 		{ "talk_inez", EDLAsk::Press, NAME_None, T("Where were you when Crane died?"), { { T("inez"), T("At the prison gate, where I am every Sunday at dawn. We're done.") } }, NAME_None, true },
 		{ "talk_inez", EDLAsk::Sympathise, NAME_None, T("Tomas writes to you. What does he say?"), { { T("inez"), T("That the only kind face he saw that winter was a man with blankets and a flask. He never got his name.") } }, NAME_None, false },
 		{ "talk_inez", EDLAsk::Show, "bag_note", T("A gentleman with a black bag. You saw him."), { { T("inez"), T("Grey coat, black bag, and a doctor's habit of looking at your eyes before your face. He looked at mine. I'd know him again.") } }, "inez_eyes", false },
+		// Lies caught (Lies())
+		{ "talk_cole_lie", EDLAsk::Catch, "gate_log", T("An unmarked cruiser at Pier 9, twenty to two. Your desk has wheels, Ray."), { { T("cole"), T("All right. I drove down for Victor's envelope. Door shut, lights off. I sat in the car ten minutes and went back. Somebody'd been there before me.") } }, "cole_pier", false },
+		{ "talk_ashby_lie", EDLAsk::Catch, "call_book", T("You said dispatch rang you. Dispatch rang nobody until five past two. You signed out at twenty past one."), { { T("ashby"), T("Did I say dispatch? The porter, then. One forgets who rings, at that hour. You are adding the column twice again, old friend.") } }, "ashby_kettle", false },
 		// Chapter 3
 		{ "talk_marla_3", EDLAsk::Press, NAME_None, T("Somebody wants you hanged for this, Marla. Who?"), { { T("marla"), T("Ray Cole has had it in for me since I stopped paying him. That's all I'll say, and I've said it.") } }, "marla_cole", false },
 		{ "talk_marla_3", EDLAsk::Sympathise, NAME_None, T("You must be frightened."), { { T("marla"), T("Of a radio? Darling, I've sung to worse.") } }, NAME_None, false },
@@ -262,6 +269,7 @@ const TCHAR* AskLabel(EDLAsk Kind)
 	case EDLAsk::Press: return T("PRESS");
 	case EDLAsk::Sympathise: return T("SYMPATHISE");
 	case EDLAsk::Show: return T("SHOW EVIDENCE");
+	case EDLAsk::Catch: return T("THAT'S NOT TRUE");
 	default: return T("");
 	}
 }
@@ -297,6 +305,8 @@ const TArray<FDLClue>& Clues()
 		{ "cole_tape", T("Lt. Cole's tape"), T("\"I took the money. I typed the confession. The death papers were always ready before I rang for them.\""), "ashby", 1, 6, { -28900, 33100 }, 10 },
 		// What witnesses let slip when Locke asks the right way (FDLAsk::Gives). Nowhere in the street.
 		{ "cole_key", T("Cole's armoury key"), T("The casing came out of the Precinct 9 armoury. Cole holds the key, and admits it. He swears he never went near the warehouse."), "cole", 1, 1, { 0, 0 }, 11, true },
+		{ "cole_pier", T("Cole at the pier"), T("Cole drove to Pier 9 at 1:40 to collect his money from Hale and found the place dark. He lied about the desk. Someone had been and gone before him."), "cole", 1, 1, { 0, 0 }, 11, true },
+		{ "ashby_kettle", T("Ashby's kettle"), T("Ashby said dispatch woke him. The call book has him out to Pier 9 forty-five minutes before dispatch rang anyone."), "ashby", 1, 4, { 0, 0 }, 11, true },
 		{ "marla_gate", T("Marla saw him go"), T("The gentleman in the grey coat left Pier 9 by the gate, towards the Infirmary road, a little after half past one. The coroner's office is on that road."), "pell", 1, 1, { 0, 0 }, 11, true },
 		{ "eddie_stitches", T("Eddie's stitches"), T("Somebody stitched Eddie's hand in the dark by the pier gate, neat as a surgeon, and said he'd done a thousand. Eddie never saw his face."), NAME_None, 0, 1, { 0, 0 }, 11, true },
 		{ "pell_envelope", T("Pell's Christmas envelope"), T("The coroner takes an envelope from the harbour line every Christmas for calling dock deaths accidents. He calls it manners."), "pell", 1, 1, { 0, 0 }, 11, true },
@@ -403,11 +413,26 @@ TConstArrayView<FDLPlace> Districts() { return GDistricts; }
 const FDLClue* Clue(FName Id) { return Clues().FindByPredicate([Id](const FDLClue& C) { return C.Id == Id; }); }
 const FDLItem* Item(FName Id) { return Items().FindByPredicate([Id](const FDLItem& I) { return I.Id == Id; }); }
 
+const TArray<FDLLie>& Lies()
+{
+	// Heard: the talk (or "talk_ask" index, as FinishTalk learns it) where they said it.
+	static const TArray<FDLLie> All = {
+		{ "talk_cole_lie", { "talk_cole_1_0", "talk_cole_4" }, T("Cole: \"On the desk, with forty witnesses.\"") },
+		{ "talk_ashby_lie", { "talk_ashby_1" }, T("Ashby: \"I'd only just put the kettle on when dispatch rang.\"") },
+	};
+	return All;
+}
+
+const FDLLie* LieIn(FName Talk)
+{
+	return Lies().FindByPredicate([Talk](const FDLLie& L) { return L.Talk == Talk; });
+}
+
 const FDLTalk* TalkFor(FName With, int32 Chapter)
 {
 	const FDLTalk* Best = nullptr;
 	for (const FDLTalk& K : Talks())
-		if (K.With == With && K.FromChapter <= Chapter && (!Best || K.FromChapter > Best->FromChapter)) Best = &K;
+		if (!LieIn(K.Id) && K.With == With && K.FromChapter <= Chapter && (!Best || K.FromChapter > Best->FromChapter)) Best = &K;
 	return Best;
 }
 

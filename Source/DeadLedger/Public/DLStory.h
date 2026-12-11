@@ -24,8 +24,8 @@ struct FDLChapter
 };
 
 // After a talk's lines, Locke picks how to go on. The right approach gets a slip (Gives); the wrong one shuts the
-// witness up for the chapter. Answer: no right or wrong, but the story remembers it.
-enum class EDLAsk : uint8 { Press, Sympathise, Show, Answer };
+// witness up for the chapter. Answer: no right or wrong, but the story remembers it. Catch: breaks a lie (FDLLie).
+enum class EDLAsk : uint8 { Press, Sympathise, Show, Answer, Catch };
 struct FDLAsk
 {
 	FName Talk;
@@ -39,6 +39,9 @@ struct FDLAsk
 
 // bSaid: something a witness lets slip, not a thing lying in the street.
 struct FDLClue { FName Id; const TCHAR* Name; const TCHAR* Text; FName Against; int32 Weight; int32 Chapter; FVector2D At; int32 Icon; bool bSaid = false; };
+// A lie Locke can catch. Once he has heard it (any of Heard) and holds the clue its talk's one ask shows, the
+// next time he talks to that person is Talk: he reads the lie back and breaks it, even if they'd shut him out.
+struct FDLLie { FName Talk; TArray<FName> Heard; const TCHAR* Said; };
 struct FDLCipher { FName Id; FName Card; const TCHAR* Name; const TCHAR* Plain; int32 Shift; const TCHAR* Hint; };
 struct FDLDeduction { FName Id; FName A, B; const TCHAR* Name; const TCHAR* Text; FName Against; int32 Weight; };
 struct FDLTape { FName Id; int32 Chapter; const TCHAR* Name; const TCHAR* Text; FName Against; int32 Weight; };
@@ -56,6 +59,8 @@ namespace DLStory
 	const TArray<FDLAsk>& Asks();
 	TArray<const FDLAsk*> AsksFor(FName Talk);
 	const TCHAR* AskLabel(EDLAsk Kind);
+	const TArray<FDLLie>& Lies();
+	const FDLLie* LieIn(FName Talk);
 	const TArray<FDLClue>& Clues();
 	const TArray<FDLCipher>& Ciphers();
 	const TArray<FDLDeduction>& Deductions();

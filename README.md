@@ -354,6 +354,12 @@ An arrest needs **3 net evidence** on one suspect. The coroner, Dr. Pell, looks 
 gets a slip, which goes in the satchel as evidence; the wrong way shuts the witness up for the chapter. Some choices
 have no right answer: what Locke tells Inez in chapter 3 comes back in the ending.
 
+**Lies:** some things people tell you go into the satchel as statements (under tapes and conclusions). Find the clue
+that breaks one and the next talk with that person is the catch: Locke reads it back, picks **THAT'S NOT TRUE**, and
+gets new evidence. It works even on a witness who has shut you out, and opens them up again. Cole's desk alibi
+breaks on the Pier 9 gate log (chapter 1); Ashby's kettle breaks on the Infirmary call book (chapter 4).
+Data: `DLStory::Lies()`, test `DeadLedger.Lies`.
+
 **Tailing:** in chapter 2, when you've talked to Ashby he tips his hat and walks off across the city. Follow him
 without being seen and you learn where he goes at three in the morning (evidence against him). A bar at the top of
 the screen shows how wary he is. It fills while you're in his sight: faster when you're close, running or aiming,
