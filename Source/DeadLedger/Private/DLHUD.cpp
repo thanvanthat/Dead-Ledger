@@ -8,11 +8,13 @@
 #include "DLIntro.h"
 #include "DLSettings.h"
 #include "DLStory.h"
+#include "DLTail.h"
 #include "Interactable.h"
 #include "RadioReceiver.h"
 #include "Suspect.h"
 #include "Application/SlateApplicationBase.h"
 #include "CanvasItem.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
@@ -210,6 +212,16 @@ void ADLHUD::DrawPlaying(ADLGameMode* GM)
 	}
 	if (Player) DrawLens(Player);
 
+	// Tailing: how wary the mark is, and whether you're falling behind.
+	if (const ADLMark* Mark = ADLMark::Active(GetWorld()))
+	{
+		const float BarW = 360.f * S;
+		FString Caption = FString::Printf(TEXT("Tailing %s"), *Mark->Name);
+		if (Mark->bLookingBack) Caption += TEXT("  -  he's looking back");
+		else if (Mark->Behind > 0.f) Caption += TEXT("  -  you're losing him");
+		Bar((W - BarW) * 0.5f, M + Px(22), BarW, Mark->Wary, FMath::Lerp(Gold, Blood, Mark->Wary), Caption);
+	}
+
 	// The Night Caller is on air: countdown, and how far the nearest receiver is.
 	if (GM->IsOnAir())
 	{
@@ -256,15 +268,22 @@ void ADLHUD::DrawPlaying(ADLGameMode* GM)
 	if (Set.Options.bShowMinimap && Player && !ADLBuildings::IsInside(this)) DrawMinimap(GM, Player); // no street map indoors
 }
 
-// Through the lens: everything worth a look within 40 m, seen through walls.
+// Through the lens: what's worth a look within 20 m and in plain sight. Evidence gets a ring but no name:
+// the player still has to walk over and see what it is.
 void ADLHUD::DrawLens(const ADLCharacter* Player)
 {
 	if (Player->LensLeft() <= 0.f) return;
 	const float Fade = FMath::Clamp(Player->LensLeft(), 0.f, 1.f);
+	const FVector Eye = PlayerOwner->PlayerCameraManager->GetCameraLocation();
 	for (TActorIterator<AInteractable> It(GetWorld()); It; ++It)
 	{
+		if (It->IsHidden()) continue;
 		const float D = FVector::Dist(It->GetActorLocation(), Player->GetActorLocation());
-		if (D > 4000.f) continue;
+		if (D > 2000.f) continue;
+		FHitResult Wall;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(Lens), false, Player);
+		Q.AddIgnoredActor(*It);
+		if (GetWorld()->LineTraceSingleByChannel(Wall, Eye, It->GetActorLocation(), ECC_Visibility, Q) && FVector::Dist(Wall.ImpactPoint, It->GetActorLocation()) > 100.f) continue; // behind something (a door sits in its wall: allow 1 m)
 		const FVector P = Project(It->GetActorLocation() + FVector(0.f, 0.f, It->IsA<ASuspect>() ? 20.f : 0.f));
 		if (P.Z <= 0.f || P.X < 0.f || P.Y < 0.f || P.X > Canvas->ClipX || P.Y > Canvas->ClipY) continue;
 		const AClue* Clue = Cast<AClue>(*It);
@@ -272,7 +291,7 @@ void ADLHUD::DrawLens(const ADLCharacter* Player)
 		const FVector2D At(P.X, P.Y);
 		const float R = FMath::Clamp(9000.f / FMath::Max(D, 1.f), 9.f, 34.f) * S;
 		Ring(At, R, C, 2.f * S);
-		Label(FString::Printf(TEXT("%s  %d m"), *It->DisplayName, FMath::RoundToInt(D / 100.f)), At.X, At.Y + R + 4.f * S, Px(18), C, 0.5f);
+		if (!(Clue && Clue->IsEvidence())) Label(FString::Printf(TEXT("%s  %d m"), *It->DisplayName, FMath::RoundToInt(D / 100.f)), At.X, At.Y + R + 4.f * S, Px(18), C, 0.5f);
 	}
 }
 

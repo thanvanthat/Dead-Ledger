@@ -37,6 +37,8 @@ struct FDLActionClips
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Reload;
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Consume;
 	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Drive;   // sitting, hands on the wheel
+	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Wait;    // arms folded (loops)
+	UPROPERTY(EditAnywhere) TObjectPtr<UAnimSequence> Cower;   // crouched, head down (loops)
 };
 
 // Runs on the animation thread. Game state is copied in PreUpdate.

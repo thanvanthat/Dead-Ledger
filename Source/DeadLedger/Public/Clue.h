@@ -5,9 +5,8 @@
 #include "Clue.generated.h"
 
 class UPointLightComponent;
-class URotatingMovementComponent;
 
-// Anything that can be picked up: a piece of evidence, or something for the satchel. Both glow.
+// Anything that can be picked up: a piece of evidence, or something for the satchel. Both catch the light.
 UCLASS()
 class DEADLEDGER_API AClue : public AInteractable
 {
@@ -29,7 +28,4 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Case")
 	TObjectPtr<UPointLightComponent> Glow;
-
-	UPROPERTY(VisibleAnywhere, Category = "Case")
-	TObjectPtr<URotatingMovementComponent> Spin;
 };

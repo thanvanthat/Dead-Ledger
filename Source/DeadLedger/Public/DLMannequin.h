@@ -56,10 +56,9 @@ namespace DLMannequin
 		struct FGarment { const TCHAR* Mesh; const TCHAR* Fabric; };
 		struct FReadyMade { const TCHAR* Folder; TArray<FGarment> Outfit; };
 		static const TMap<FString, FReadyMade> ReadyMade = {
-			{ TEXT("Eddie"), { TEXT("Kellan"), {
-				{ TEXT("/Game/MetaHumans/Common/Male/Medium/NormalWeight/Tops/Hoodie/Meshes/m_med_nrw_top_hoodie_nrm_High.m_med_nrw_top_hoodie_nrm_High"), TEXT("/Game/MetaHumans/Kellan/Shared/Materials/MI_Fabric_Torso_Simplified.MI_Fabric_Torso_Simplified") },
-				{ TEXT("/Game/MetaHumans/Common/Male/Medium/NormalWeight/Bottoms/Cargopants/m_med_nrw_btm_cargopants_High.m_med_nrw_btm_cargopants_High"), TEXT("/Game/MetaHumans/Kellan/Shared/Materials/MI_Fabric_Legs_Simplified.MI_Fabric_Legs_Simplified") },
-				{ TEXT("/Game/MetaHumans/Common/Male/Medium/NormalWeight/Shoes/RunningShoes/m_med_nrw_shs_runningshoes_High.m_med_nrw_shs_runningshoes_High"), TEXT("/Game/MetaHumans/Kellan/Shared/Materials/MI_Fabric_Feet_Simplified.MI_Fabric_Feet_Simplified") } } } } };
+			// Eddie: Kellan's face on the period work jacket. Kellan's own clothes (hoodie, cargo trousers, running shoes)
+			// are modern, so his MetaHuman body isn't worn; give an entry garments to wear the full body.
+			{ TEXT("Eddie"), { TEXT("Kellan"), {} } } };
 		const FReadyMade* Made = ReadyMade.Find(Who);
 		const FString Folder = TEXT("/Game/MetaHumans/") + (Made ? FString(Made->Folder) : Who);
 		IAssetRegistry& Registry = IAssetRegistry::GetChecked();
@@ -102,7 +101,7 @@ namespace DLMannequin
 		{
 			return A.IsInstanceOf<USkeletalMesh>() && A.AssetName.ToString().EndsWith(TEXT("_body"));
 		});
-		if (USkeletalMesh* BodyMesh = Made && BodyAsset ? Cast<USkeletalMesh>(BodyAsset->GetAsset()) : nullptr)
+		if (USkeletalMesh* BodyMesh = Made && !Made->Outfit.IsEmpty() && BodyAsset ? Cast<USkeletalMesh>(BodyAsset->GetAsset()) : nullptr)
 		{
 			USkeletalMeshComponent* Skin = NewObject<USkeletalMeshComponent>(Body->GetOwner(), TEXT("MetaHumanBody"));
 			Skin->SetSkeletalMeshAsset(BodyMesh);

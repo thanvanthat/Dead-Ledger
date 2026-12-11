@@ -240,6 +240,16 @@ void ADLHUD::AddSettingsRows()
 		Set->Options.CrosshairColor = Keep.CrosshairColor;
 		Set->ApplyBrightness();
 	};
+
+	// Credits: name on the left, licence on the right. Full licence texts ship in Content/Licenses.
+	Header(TEXT("CREDITS"));
+	auto Credit = [&Choice](const TCHAR* Who, const TCHAR* Licence) { Choice(Who, { Licence }, [] { return 0; }, [](int32) {}); };
+	Credit(TEXT("Unreal Engine 5.8, Epic Games"), TEXT("Epic EULA"));
+	Credit(TEXT("Car model by NimZeWarhog (Fab)"), TEXT("CC BY"));
+	Credit(TEXT("Jolt Physics 5.7.0, Jorrit Rouwe"), TEXT("MIT"));
+	Credit(TEXT("Animations by Quaternius"), TEXT("CC0"));
+	Credit(TEXT("Voices: Kokoro-82M"), TEXT("Apache 2.0"));
+	Credit(TEXT("Title music: ACE-Step 1.5"), TEXT("MIT"));
 }
 
 void ADLHUD::AddCustomizeRows()

@@ -1,4 +1,5 @@
 #include "Bullet.h"
+#include "DLWalker.h"
 #include "DLJolt.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -35,6 +36,7 @@ void ABullet::Fire(APawn* Shooter, const FVector& Muzzle, const FVector& Target,
 {
 	UWorld* World = Shooter ? Shooter->GetWorld() : nullptr;
 	if (!World) return;
+	ADLWalker::Alarm(World, Muzzle); // people in the street run from it
 	FActorSpawnParameters Params;
 	Params.Owner = Shooter;
 	Params.Instigator = Shooter;

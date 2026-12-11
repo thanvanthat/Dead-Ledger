@@ -1,6 +1,9 @@
 #include "Cop.h"
 #include "CopController.h"
 #include "DLCar.h"
+#include "DLStory.h"
+#include "DLTail.h"
+#include "DLWalker.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -100,6 +103,43 @@ bool FDeadLedgerCarDoorsTest::RunTest(const FString& Parameters)
 
 	Block(World, Car->DoorSpot(0).GetLocation() + FVector(0.f, 0.f, 100.f), FVector(100.f, 100.f, 200.f)); // a pillar by the driver's door
 	TestEqual(TEXT("blocked: the other door"), Car->DoorSide(), 1);
+	return true;
+}
+
+// Tailing: what makes the mark notice Locke, and that Ashby has a way to walk from Crane House to the pawnshop.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDLTailTest, "DeadLedger.Tail", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDLTailTest::RunTest(const FString&)
+{
+	const float Ahead = ADLMark::Notice(1500.f, 1.f, false, false, 0, false);
+	TestTrue(TEXT("seen ahead of him: he notices"), Ahead > 0.f);
+	TestEqual(TEXT("behind him at 15 m: unseen"), ADLMark::Notice(1500.f, -1.f, false, false, 0, false), 0.f);
+	TestTrue(TEXT("when he looks back he sees behind him"), ADLMark::Notice(1500.f, 0.3f, true, false, 0, false) > 0.f);
+	TestTrue(TEXT("closer is worse"), ADLMark::Notice(500.f, 1.f, false, false, 0, false) > Ahead);
+	TestTrue(TEXT("hurrying is worse"), ADLMark::Notice(1500.f, 1.f, false, true, 0, false) > Ahead);
+	TestTrue(TEXT("a crowd hides you"), ADLMark::Notice(1500.f, 1.f, false, false, 2, false) < Ahead * 0.5f);
+	TestTrue(TEXT("a windscreen hides you"), ADLMark::Notice(1500.f, 1.f, false, false, 0, true) < Ahead);
+	TestEqual(TEXT("past 30 m: out of sight"), ADLMark::Notice(3500.f, 1.f, true, true, 0, false), 0.f);
+	TestTrue(TEXT("on his heels he hears you, even behind"), ADLMark::Notice(150.f, -1.f, false, false, 0, false) > 0.f);
+
+	auto Nearest = [](const FVector2D& P, int32& Node, FVector2D& Quad)
+	{
+		float Best = TNumericLimits<float>::Max();
+		for (int32 i = 0; i < DLStory::RoadNodes().Num(); ++i)
+			for (const FVector2D Q : { FVector2D(1, 1), FVector2D(-1, 1), FVector2D(1, -1), FVector2D(-1, -1) })
+				if (const float D = FVector2D::DistSquared(P, ADLWalker::CornerAt(i, Q)); D < Best && !ADLWalker::LegsFrom(i, Q).IsEmpty()) { Best = D; Node = i; Quad = Q; }
+	};
+	int32 A = 0, B = 0;
+	FVector2D QA, QB;
+	Nearest(FVector2D(8600.f, 5800.f), A, QA);
+	Nearest(FVector2D(-10000.f, 8500.f), B, QB);
+	const TArray<ADLWalker::FLeg> Legs = ADLWalker::Path(A, QA, B, QB);
+	TestTrue(TEXT("Ashby can walk to the pawnshop"), Legs.Num() > 0);
+	float Long = 0.f;
+	FVector2D P = ADLWalker::CornerAt(A, QA);
+	for (const ADLWalker::FLeg& L : Legs) for (const FVector2D& W : L.Way) { Long += FVector2D::Distance(P, W); P = W; }
+	TestTrue(TEXT("the way ends at the pawnshop's corner"), Legs.Num() > 0 && Legs.Last().To == B && Legs.Last().Q == QB);
+	AddInfo(FString::Printf(TEXT("Ashby's walk: %d legs, %.0f m"), Legs.Num(), Long / 100.f));
+	TestTrue(TEXT("a walk, not a trek (under 400 m)"), Long < 40000.f);
 	return true;
 }
 

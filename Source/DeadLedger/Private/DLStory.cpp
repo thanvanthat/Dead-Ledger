@@ -300,6 +300,7 @@ const TArray<FDLClue>& Clues()
 		{ "marla_gate", T("Marla saw him go"), T("The gentleman in the grey coat left Pier 9 by the gate, towards the Infirmary road, a little after half past one. The coroner's office is on that road."), "pell", 1, 1, { 0, 0 }, 11, true },
 		{ "eddie_stitches", T("Eddie's stitches"), T("Somebody stitched Eddie's hand in the dark by the pier gate, neat as a surgeon, and said he'd done a thousand. Eddie never saw his face."), NAME_None, 0, 1, { 0, 0 }, 11, true },
 		{ "pell_envelope", T("Pell's Christmas envelope"), T("The coroner takes an envelope from the harbour line every Christmas for calling dock deaths accidents. He calls it manners."), "pell", 1, 1, { 0, 0 }, 11, true },
+		{ "ashby_tail", T("Where Ashby went"), T("At three in the morning Dr. Ashby walked to Gaslight Row, looking behind him twice, and let himself in at the side door of Finch & Co. Pawn. He had a key."), "ashby", 1, 2, { 0, 0 }, 11, true },
 		{ "inez_eyes", T("What Inez saw"), T("The man with the black bag looked at her eyes before her face, the way a doctor does. She would know him again."), NAME_None, 0, 2, { 0, 0 }, 11, true },
 		{ "marla_cole", T("Marla and Cole"), T("Marla stopped paying Cole off this spring. Since then he has wanted her in a cell."), "cole", 1, 3, { 0, 0 }, 11, true },
 		{ "ashby_frost", T("Frost on their lashes"), T("Ashby remembers the Sleepers came in with frost on their lashes, and signed them as drownings anyway. Only the man who saw the bodies could know."), "ashby", 1, 4, { 0, 0 }, 11, true },

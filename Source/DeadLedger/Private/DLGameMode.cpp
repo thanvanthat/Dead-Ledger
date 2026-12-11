@@ -1,4 +1,5 @@
 #include "DLGameMode.h"
+#include "DLTail.h"
 #include "DLCar.h"
 #include "DLInterior.h"
 #include "CabStand.h"
@@ -241,6 +242,7 @@ void ADLGameMode::Populate()
 	}
 
 	// People move between chapters, always behind a cutscene.
+	for (TActorIterator<ADLMark> It(World); It; ++It) It->Destroy(); // a tail ends with its chapter
 	for (const FDLCast& Who : DLStory::Cast())
 	{
 		ASuspect* Actor = nullptr;
@@ -253,6 +255,7 @@ void ADLGameMode::Populate()
 		}
 		const FTransform Where(FRotator(0.f, Post->Yaw, 0.f), FVector(Post->At, 92.f));
 		if (Actor) Actor->SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation());
+		if (Actor) { Actor->SetActorHiddenInGame(false); Actor->SetActorEnableCollision(true); } // back from a tail
 		else
 		{
 			Actor = World->SpawnActorDeferred<ASuspect>(ASuspect::StaticClass(), Where, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
@@ -624,6 +627,12 @@ void ADLGameMode::FinishTalk()
 	Asked = nullptr;
 	bChoosing = false;
 	if (!Done) return;
+	if (With && With->SuspectId == TEXT("ashby") && Chapter == 2 && !Knows(TEXT("ashby_tail")))
+	{
+		// He tips his hat and goes. Follow him without being seen and Locke finds out where.
+		if (ADLMark::Start(GetWorld(), With->SuspectId, With->GetActorLocation(), FVector2D(-10000.f, 8500.f), TEXT("ashby_tail")))
+			ShowMessage(TEXT("Ashby tips his hat and walks off into the dark.\nTAIL HIM: keep your distance, stay among people, and don't be in his sight when he looks back."), 10.f);
+	}
 	if (A) Learn(*FString::Printf(TEXT("%s_%d"), *Done->Id.ToString(), DLStory::AsksFor(Done->Id).IndexOfByKey(A))); // the story remembers what Locke said
 	if (A && A->Gives == TEXT("confess"))
 	{

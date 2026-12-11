@@ -128,8 +128,8 @@ Tests (six: accuse, broadcast, heat, music, satchel, story). The story test fail
   - **Coat tails.** The skirts of the two coats are Chaos Cloth: free below the belt, most at the hem, held at the
     belt and sleeves, kept off the legs by the mannequin's physics asset. `coat_cloth.py` adds it (run it again after
     `import_people.py` or `refit_bodies.py`, which rebuild the coats without it). Street walkers turn it off.
-  - **Eddie** wears Kellan's full MetaHuman body with the sample's fitted hoodie, cargo trousers and running shoes
-    (`ReadyMade` in `DLMannequin.h`).
+  - **Eddie** wears Kellan's MetaHuman face on the dockers' work jacket. Kellan's own body comes with a hoodie, cargo
+    trousers and running shoes, which are modern, so it isn't worn (`ReadyMade` in `DLMannequin.h`).
 
 - **Poses.** `Tools/import_poses.py` imports the lying and sitting mocap poses in `SourceArt/Poses` straight
   onto the mannequin skeleton. One lies under Victor's sheet (a sheet, no wounds, no blood); two sitting ones are the
@@ -163,7 +163,7 @@ Tests (six: accuse, broadcast, heat, music, satchel, story). The story test fail
   name wears it at Begin Play, with every groom binding in that folder (hair, brows, stubble) and the folder's own hair
   materials. Without one, the head from `Tools/People` is worn. Its face rig (RigLogic) is driven by the same blink,
   look, talk and mood weights as the other heads (`FaceControls` in `DLAnimInstance.cpp`).
-  - **Eddie wears Kellan**, Epic's ready-made MetaHuman from the free Game Animation Sample (copied from the Launcher's
+  - **Eddie wears the face of Kellan**, Epic's ready-made MetaHuman in the free Game Animation Sample (copied from the Launcher's
     vault cache; Epic content, licensed for Unreal Engine projects only). The `ReadyMade` map in `DLMannequin.h` says
     who wears which. More ready-made heads: Fab's free City Sample Crowds (Add to Project), then add a line there.
   - Hair is strands only (no cards), about 6-8 ms on an RTX 2050 when his head fills the screen in a talk.
@@ -252,10 +252,21 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
   gets more than 240 m away comes back 110 to 200 m off, on a street you can't see yet. The dead ends (Pier 9, the
   lighthouse causeway) have none. Code: `DLTraffic.cpp`, on the street map in `CityLayout.inl`. The patrol cops now
   stand on the pavement corner of their crossing rather than in the road.
-- **People out at night**: 14 walkers (overcoats or work jackets in dull colours) on the pavements near you. They go
-  round the corners, cross only on the zebras and only when no car is coming (tests `DeadLedger.Walkers`), and step
-  smartly back from a car that comes at them anyway. Nobody stands in the road. Like the traffic, one that gets far
-  away comes back on a corner out of sight. Code: `DLWalker.cpp`.
+- **People out at night**: 14 walkers (overcoats or work jackets in dull colours) on the pavements near you. Each
+  is going somewhere: a corner 30 to 110 m off, by the shortest way round the pavements, crossing only where the way
+  needs it, on the zebras, when no car is coming (tests `DeadLedger.Walkers`). On the way some stop at a shop window;
+  at the end they wait on the corner (arms folded, a smoke) before setting off again. A quarter come in twos and stand
+  talking first. A gunshot within 35 m, or your gun pointed at one, and they run, then crouch with their heads down;
+  barge into one and he staggers and turns to look at you. Halfway over the road with a car coming, they run the rest
+  of the way. Nobody stands in the road. Like the traffic, one that gets far away comes back on a corner out of
+  sight. Code: `DLWalker.cpp`.
+- **Finding clues**: nothing points at them. A clue is a small object catching the light where it lies; the map
+  doesn't show them. The lens (V) rings what's worth a look within 20 m and in plain sight, and puts no name on
+  evidence: walk over and look.
+- **Your rooms**: Locke lives in the lodging house nearest Precinct 9 (a gold house on the map; the door says
+  *Go into your rooms*). Rest on the bed (health back, the case saved), read the case board (how much you have on
+  each suspect, out of the 3 an arrest needs) or open the desk drawer (a box of 14 rounds, once a chapter).
+  Code: `DLInterior.cpp`.
 
 ## Opening, menus and settings
 
@@ -268,7 +279,8 @@ In the editor's Play-In-Editor, **Esc stops PIE**: use **P** for the pause menu 
 - **Pause** has five tabs: **Case file**, **Map**, **Satchel**, **Settings**, **Customize**. Music keeps playing, ducked, while paused.
 - **Settings:** five volume buses (master, music, SFX, ambience, UI), window mode, resolution,
   quality, V-Sync, frame cap, brightness, film grain, look sensitivity, invert Y, field of view,
-  text size, caption background, minimap, skip opening. Saved to `GameUserSettings.ini`.
+  text size, caption background, minimap, skip opening. Saved to `GameUserSettings.ini`. The list ends with the
+  credits; the licence texts of third-party code in the game (Jolt) ship as plain files from `Content/Licenses`.
 - **Customize:** body (broad/slim), coat colour, crosshair style and colour, with a live preview
   of the detective.
 - **Map:** full screen, coloured by district, with roads, icons, a legend, pan, zoom, your own mark and a pink route along
@@ -342,6 +354,13 @@ An arrest needs **3 net evidence** on one suspect. The coroner, Dr. Pell, looks 
 gets a slip, which goes in the satchel as evidence; the wrong way shuts the witness up for the chapter. Some choices
 have no right answer: what Locke tells Inez in chapter 3 comes back in the ending.
 
+**Tailing:** in chapter 2, when you've talked to Ashby he tips his hat and walks off across the city. Follow him
+without being seen and you learn where he goes at three in the morning (evidence against him). A bar at the top of
+the screen shows how wary he is. It fills while you're in his sight: faster when you're close, running or aiming,
+and much faster when he stops to look back over his shoulder (the bar says so). It fills slower when you're one face in a crowd or behind a
+windscreen, and empties while he can't see you. Full and he runs; more than 45 m behind for 10 s and you've lost
+him. Either way, talk to him again to try once more. Code: `DLTail.cpp`, test `DeadLedger.Tail`.
+
 **Endings:** arrest Ashby with the evidence · confess your own part in the Reyes case at the last talk · shoot him ·
 arrest the wrong person.
 
@@ -370,8 +389,9 @@ recognises you and you are Wanted. In chapter 6 the whole force is told to look 
 | `DLInterior` | Doors (found by the facade's door material), the rooms built behind them, and the things to search. |
 | `DLCar` | Locke's car: doors that swing on their hinges, a cabin with a bench and wheel; he sits in it and his move keys steer it. Crashes: crunch, shake, bent lamps. |
 | `DLJolt` | The Jolt world: the car, loose props, ragdolls, and the street copied in around them. |
+| `DLTail` | Tailing: the mark's walk, when he looks back, and how wary he grows. |
 | `DLTraffic` | The city's traffic: lanes, corners, overtaking, and reacting to your car. |
-| `DLWalker` | People on the pavements, crossing on the zebras. |
+| `DLWalker` | People on the pavements: where they're going, waiting, talking, running from shots. |
 | `DLHUD` | Canvas HUD: objective, ammo, lens marks, prompts, endings, letterbox and captions. |
 | `DLMap.cpp`, `DLSatchel.cpp` | Parts of `ADLHUD`: minimap, full map and route; satchel, cipher wheel, quick wheel. |
 | `DLMenu.cpp` | The menus (part of `ADLHUD`): title, pause tabs, settings, customize, confirm. A screen stack. |

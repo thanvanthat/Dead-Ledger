@@ -6,6 +6,7 @@
 #include "DLAudio.h"
 #include "DLCharacter.h"
 #include "DLGameMode.h"
+#include "DLInterior.h"
 #include "DLSettings.h"
 #include "DLStory.h"
 #include "RadioReceiver.h"
@@ -172,6 +173,13 @@ void ADLHUD::MapMarks(const FMapView& View, const ADLGameMode* GM, bool bFull)
 		}
 	}
 
+	// Locke's own rooms.
+	if (FVector2D Home; ADLBuildings::Home(this, Home))
+	{
+		const FVector2D P = View.ToScreen(Home);
+		if (On(P)) { Blip(KindOf(TEXT("home")).Icon, P, (bFull ? 30.f : 22.f) * S, Gold); Hover(P, TEXT("Your rooms"), Home); }
+	}
+
 	// Radio boxes: green; a pulse marks them while a tape is waiting.
 	const bool bCalling = GM->IsOnAir() && !GM->HasRecordedCurrent();
 	for (TActorIterator<ARadioReceiver> It(GetWorld()); It; ++It)
@@ -188,7 +196,7 @@ void ADLHUD::MapMarks(const FMapView& View, const ADLGameMode* GM, bool bFull)
 	for (TActorIterator<ASuspect> It(GetWorld()); It; ++It)
 	{
 		const FVector2D P = View.ToScreen(FVector2D(It->GetActorLocation()));
-		if (!On(P)) continue;
+		if (!On(P) || It->IsHidden()) continue; // off on a walk you're following
 		for (const float R : { 10.f * K, 7.f * K })
 		{
 			const FLinearColor C = R > 8.f * K ? FLinearColor::Black : FLinearColor::White;
@@ -196,17 +204,6 @@ void ADLHUD::MapMarks(const FMapView& View, const ADLGameMode* GM, bool bFull)
 			Tri(P + FVector2D(0, -R), P + FVector2D(-R, 0), P + FVector2D(0, R), C);
 		}
 		Hover(P, It->DisplayName, FVector2D(It->GetActorLocation()));
-	}
-
-	if (Player)
-	{
-		const ADLCharacter* Me = Cast<ADLCharacter>(Player);
-		const float ClueRange = Me && Me->LensLeft() > 0.f ? 4000.f : 1500.f;
-		for (TActorIterator<AClue> It(GetWorld()); It; ++It) // a clue glints once you're close
-		{
-			const FVector2D P = View.ToScreen(FVector2D(It->GetActorLocation()));
-			if (It->IsEvidence() && On(P) && FVector::Dist2D(It->GetActorLocation(), Player->GetActorLocation()) < ClueRange) Blip(6, P, 18.f * K, Gold);
-		}
 	}
 
 	for (TActorIterator<ACop> It(GetWorld()); It; ++It)

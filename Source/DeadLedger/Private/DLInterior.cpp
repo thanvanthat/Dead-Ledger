@@ -105,6 +105,8 @@ void ADLSearchSpot::BeginPlay()
 FString ADLSearchSpot::GetPrompt() const
 {
 	const ADLBuildings* B = ADLBuildings::Get(this);
+	static const TCHAR* Verbs[] = { TEXT("[E] Search "), TEXT("[E] Rest on "), TEXT("[E] Read "), TEXT("[E] Open ") };
+	if (Use) return Verbs[Use] + DisplayName;
 	return (B && B->Searched(Key) ? TEXT("Searched: ") : TEXT("[E] Search ")) + DisplayName;
 }
 
@@ -137,6 +139,35 @@ bool ADLBuildings::IsInside(const UObject* WorldContext)
 	return B && B->bInside;
 }
 
+bool ADLBuildings::Home(const UObject* WorldContext, FVector2D& Out)
+{
+	const ADLBuildings* B = Get(WorldContext);
+	if (!B || !B->bHomeFound) return false;
+	Out = B->HomeAt;
+	return true;
+}
+
+void ADLBuildings::FindHome()
+{
+	// The lodging house nearest Precinct 9: a short walk to work, and to the car.
+	const FVector2D Precinct(-2000.f, -400.f);
+	float Best = TNumericLimits<float>::Max();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Comps(*It);
+		for (const UStaticMeshComponent* C : Comps)
+		{
+			const FString Mesh = C->GetStaticMesh() ? C->GetStaticMesh()->GetName() : FString();
+			if (!Mesh.StartsWith(TEXT("SM_Tenement")) && !Mesh.StartsWith(TEXT("SM_Walkup")) && !Mesh.StartsWith(TEXT("SM_Apartments"))) continue;
+			auto Try = [&](const FVector& Where) { if (const float D = FVector2D::Distance(FVector2D(Where), Precinct); D < Best) { Best = D; HomeAt = FVector2D(Where); bHomeFound = true; } };
+			if (const UInstancedStaticMeshComponent* Copies = Cast<UInstancedStaticMeshComponent>(C))
+				for (int32 i = 0; i < Copies->GetInstanceCount(); ++i) { FTransform T; Copies->GetInstanceTransform(i, T, true); Try(T.GetLocation()); }
+			else Try(C->Bounds.Origin); // a hand-built block's pivot can be anywhere
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("Locke's rooms: %s"), bHomeFound ? *HomeAt.ToString() : TEXT("none"));
+}
+
 void ADLBuildings::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -145,6 +176,7 @@ void ADLBuildings::Tick(float DeltaSeconds)
 		Door = GetWorld()->SpawnActor<ADLDoorway>(Parked, FRotator::ZeroRotator);
 		return;
 	}
+	if (!bHomeLooked && GetWorld()->GetTimeSeconds() > 1.f) { bHomeLooked = true; FindHome(); } // once, when the city is in
 	if (bInside || (NextLook -= DeltaSeconds) > 0.f) return;
 	NextLook = 0.1f;
 
@@ -172,7 +204,7 @@ void ADLBuildings::Tick(float DeltaSeconds)
 		if (!Painted || !Painted->GetName().Contains(TEXT("Door"))) continue;
 
 		// One building, one inside, wherever on it you knock: the seed is where the building stands.
-		FVector Where = Wall->GetComponentLocation();
+		FVector Where = Wall->Bounds.Origin;
 		if (const UInstancedStaticMeshComponent* Copies = Cast<UInstancedStaticMeshComponent>(Wall); Copies && Hit.Item != INDEX_NONE)
 		{
 			FTransform T;
@@ -182,6 +214,7 @@ void ADLBuildings::Tick(float DeltaSeconds)
 		Seed = HashCombine(GetTypeHash(FMath::RoundToInt(Where.X / 10.0)), GetTypeHash(FMath::RoundToInt(Where.Y / 10.0)));
 		Name = Found->Name;
 		Kind = Found->Room;
+		if (bHomeFound && FVector2D::Distance(FVector2D(Where), HomeAt) < 50.f) { Name = TEXT("your rooms"); Kind = EDLRoom::Locke; }
 		const FVector Out = Hit.ImpactNormal.GetSafeNormal2D();
 		OutsideAt = FVector(FVector2D(Hit.ImpactPoint + Out * 110.f), From.Z);
 		OutsideYaw = Out.Rotation().Yaw;
@@ -237,6 +270,7 @@ void ADLBuildings::Search(ADLSearchSpot* Place)
 		GM->ShowMessage(TEXT("You've already been through it."), 2.f);
 		return;
 	}
+	if (Place->Use) { AtHome(Place); return; }
 	Done.Add(Place->Key);
 	UDLAudio* Audio = UDLAudio::Get(this);
 
@@ -273,6 +307,52 @@ void ADLBuildings::Search(ADLSearchSpot* Place)
 	GM->ShowMessage(Nothing[R.RandRange(0, UE_ARRAY_COUNT(Nothing) - 1)], 3.f);
 }
 
+void ADLBuildings::AtHome(ADLSearchSpot* Place)
+{
+	ADLGameMode* GM = GetWorld()->GetAuthGameMode<ADLGameMode>();
+	ADLCharacter* Locke = Cast<ADLCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0));
+	if (!GM || !Locke) return;
+	UDLAudio* Audio = UDLAudio::Get(this);
+	switch (Place->Use)
+	{
+	case 1: // rest: patched up, and the night so far is kept
+		Locke->Health = 100.f;
+		GM->Save();
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0); PC && PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 2.f, FLinearColor::Black);
+		GM->ShowMessage(TEXT("You lie down in your coat for an hour. Nobody knocks.\nHealth restored. The case is saved."), 5.f);
+		break;
+	case 2: // the case board: how much Locke has on each of them
+	{
+		FString Text = TEXT("THE CASE BOARD\n");
+		for (const FDLCast& Who : DLStory::Cast())
+		{
+			const int32 N = GM->Case.EvidenceAgainst(Who.Id);
+			if (N <= 0) continue;
+			Text += FString::Printf(TEXT("%s: %d of %d%s\n"), Who.Name, FMath::Min(N, FCaseFile::EvidenceToArrest), FCaseFile::EvidenceToArrest, N >= FCaseFile::EvidenceToArrest ? TEXT("  - enough to arrest") : TEXT(""));
+		}
+		if (Text.Len() < 20) Text += TEXT("Nothing pinned against anyone yet.\n");
+		GM->ShowMessage(Text + TEXT("Three pieces against one name and you can make the arrest. You only get one."), 10.f);
+		if (Audio) Audio->Ui(TEXT("UI_Accept"));
+		break;
+	}
+	case 3: // the drawer: a box of rounds, once a chapter
+	{
+		const uint32 Key = HashCombine(0x10CCEu, uint32(GM->Chapter));
+		const FDLItem* Rounds = DLStory::Item(TEXT("rounds"));
+		const int32 Got = !Done.Contains(Key) && Rounds ? GM->Satchel.Add(TEXT("rounds"), 14, Rounds->Max) : 0;
+		if (Got > 0)
+		{
+			Done.Add(Key);
+			GM->ShowMessage(FString::Printf(TEXT("The box of .45s you keep for bad nights.  (+%d rounds)"), Got), 4.f);
+			if (Audio) Audio->Ui(TEXT("UI_Accept"));
+		}
+		else GM->ShowMessage(Done.Contains(Key) ? TEXT("The box is empty until you buy more.") : TEXT("You can't carry any more rounds."), 3.f);
+		break;
+	}
+	default: break;
+	}
+}
+
 // ---------------------------------------------------------------- the room
 
 UStaticMeshComponent* ADLBuildings::Box(const FVector& Min, const FVector& Max, UMaterialInterface* M, bool bSolid)
@@ -288,11 +368,12 @@ UStaticMeshComponent* ADLBuildings::Box(const FVector& Min, const FVector& Max, 
 	return C;
 }
 
-void ADLBuildings::Spot(const FVector& At, const TCHAR* What)
+void ADLBuildings::Spot(const FVector& At, const TCHAR* What, uint8 Use)
 {
 	ADLSearchSpot* S = GetWorld()->SpawnActor<ADLSearchSpot>(Room->GetActorLocation() + At, FRotator::ZeroRotator);
 	S->DisplayName = What;
 	S->Key = HashCombine(Seed, uint32(SpotCount++));
+	S->Use = Use;
 	Spots.Add(S);
 }
 
@@ -315,7 +396,7 @@ void ADLBuildings::Build()
 		*Glass = Mat(TEXT("MI_Glass")), *Paving = Mat(TEXT("MI_Paving"));
 
 	const bool bStore = Kind == EDLRoom::Store, bChapel = Kind == EDLRoom::Chapel;
-	const double W = bChapel ? 900 : Kind == EDLRoom::Home ? 820 : 1000, D = bChapel ? 1100 : Kind == EDLRoom::Home ? 720 : 820, H = bChapel ? 520 : bStore ? 420 : 310;
+	const double W = bChapel ? 900 : Kind == EDLRoom::Home || Kind == EDLRoom::Locke ? 820 : 1000, D = bChapel ? 1100 : Kind == EDLRoom::Home || Kind == EDLRoom::Locke ? 720 : 820, H = bChapel ? 520 : bStore ? 420 : 310;
 	const double L = -W / 2, Rt = W / 2, T = 30;
 
 	// The shell: floor, ceiling, four walls, a skirting board, the door you came in by and a window onto the night.
@@ -391,6 +472,32 @@ void ADLBuildings::Build()
 		Spot({ 10, 345, 60 }, TEXT("the letters on the table"));
 		Box({ 340, 30, 0 }, { 400, 300, 90 }, Wood); Box({ 335, 30, 90 }, { 405, 300, 95 }, Stone); Box({ 345, 60, 95 }, { 395, 130, 110 }, Iron);
 		Spot({ 290, 170, 60 }, TEXT("the kitchen cupboard"));
+		break;
+
+	case EDLRoom::Locke:
+		// His own two rooms: the bed he hardly uses, the desk he does, and the wall where the case lives.
+		Box({ -160, 150, 0 }, { 160, 420, 2 }, Green, false);                                // worn rug
+		Box({ 200, 430, 0 }, { 400, 710, 40 }, Wood); Box({ 205, 435, 40 }, { 395, 705, 62 }, PaperMat);
+		Box({ 200, 690, 0 }, { 400, 710, 115 }, Wood); Box({ 230, 640, 62 }, { 370, 688, 78 }, PaperMat);
+		Box({ 215, 445, 62 }, { 385, 520, 68 }, Red, false);                                 // the blanket, folded
+		Spot({ 300, 380, 60 }, TEXT("the bed"), 1);
+		Box({ -409, 230, 100 }, { -403, 560, 250 }, Wood, false);                            // the case board
+		for (int32 i = 0; i < 9; ++i)
+		{
+			const double Y = 255 + (i % 3) * 100 + R.FRandRange(-10, 10), Z = 120 + (i / 3) * 42 + R.FRandRange(-6, 6);
+			Box({ -403, Y, Z }, { -401, Y + 60, Z + 34 }, PaperMat, false);
+		}
+		Box({ -400, 280, 205 }, { -399, 480, 207 }, Red, false); Box({ -400, 300, 160 }, { -399, 500, 162 }, Red, false); // the red string
+		Box({ -400, 380, 130 }, { -399, 382, 230 }, Red, false);
+		Spot({ -330, 395, 60 }, TEXT("the case board"), 2);
+		Table(-130, 560, 130, 680, 76, Wood); Chair(0, 520);                                 // the desk, under the windows
+		Box({ -50, 600, 76 }, { 30, 650, 100 }, Iron, false); Box({ -40, 590, 76 }, { 20, 600, 80 }, PaperMat, false); // typewriter
+		Box({ 80, 620, 76 }, { 88, 628, 125 }, Brass, false); Box({ 70, 610, 125 }, { 98, 638, 140 }, Glow, false);    // lamp
+		Box({ -110, 600, 76 }, { -96, 614, 104 }, Glass, false);                             // the bottle
+		Lamp({ 84, 624, 150 }, 10.f, 700.f, false);
+		Spot({ 0, 470, 60 }, TEXT("the desk drawer"), 3);
+		Box({ -380, 40, 0 }, { -370, 50, 180 }, Iron, false); Box({ -395, 25, 160 }, { -355, 65, 175 }, Iron, false); // coat stand
+		Box({ 280, 120, 0 }, { 380, 220, 45 }, Red); Box({ 280, 200, 45 }, { 380, 220, 100 }, Red);                    // armchair
 		break;
 
 	case EDLRoom::Office:

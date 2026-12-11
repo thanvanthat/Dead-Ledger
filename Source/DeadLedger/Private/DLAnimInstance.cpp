@@ -79,6 +79,8 @@ UDLAnimInstance::UDLAnimInstance()
 			Actions.Reload = Ual(TEXT("Pistol_Reload"));
 			Actions.Consume = Ual(TEXT("Consume"));
 			Actions.Drive = Ual(TEXT("Driving_Loop"));
+			Actions.Wait = Ual(TEXT("Idle_FoldArms_Loop"));
+			Actions.Cower = Ual(TEXT("Crouch_Idle_Loop"));
 		}
 	} Clips;
 	Unarmed = Clips.Unarmed;

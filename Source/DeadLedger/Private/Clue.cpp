@@ -2,7 +2,6 @@
 #include "DLGameMode.h"
 #include "DLStory.h"
 #include "Components/PointLightComponent.h"
-#include "GameFramework/RotatingMovementComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 AClue::AClue()
@@ -13,11 +12,8 @@ AClue::AClue()
 	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
 	Glow->SetupAttachment(Mesh);
 	Glow->SetIntensityUnits(ELightUnits::Candelas);
-	Glow->SetAttenuationRadius(350.f);
+	Glow->SetAttenuationRadius(180.f); // a glint you notice when you look, not a beacon
 	Glow->SetCastShadows(false);
-
-	Spin = CreateDefaultSubobject<URotatingMovementComponent>(TEXT("Spin"));
-	Spin->RotationRate = FRotator(0.f, 60.f, 0.f);
 }
 
 void AClue::BeginPlay()
@@ -38,7 +34,7 @@ void AClue::BeginPlay()
 		Color = FLinearColor(0.25f, 0.4f, 0.5f);
 		SetActorScale3D(FVector(0.26f, 0.2f, 0.14f));
 	}
-	Glow->SetIntensity(IsEvidence() ? 15.f : 5.f);
+	Glow->SetIntensity(IsEvidence() ? 6.f : 3.f);
 	Glow->SetLightColor(Color);
 	Super::BeginPlay();
 }

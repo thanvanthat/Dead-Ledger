@@ -94,6 +94,7 @@ public:
 
 	static bool HasSave();
 	static void DeleteSave();
+	void Save() const;
 
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -104,7 +105,6 @@ private:
 	float SayLine(const FString& Key, FName Who, const TCHAR* Text) const; // its length
 	void PlayLine();
 	void FinishTalk();
-	void Save() const;
 	bool Restore();
 	void GiveControl(bool bGive);
 	APawn* Detective() const;

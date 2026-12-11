@@ -60,6 +60,10 @@ Legend: **[code]** I can do it in the project. **[asset]** needs art, sound or a
 | 1.5 | **Done.** **[code]** Getting in and out of the car: walk to the door, door opens, sit (the other door if the near side is blocked; over the roof only if both are) | You see Locke get in |
 | 1.6 | **Done.** **[code]** Coat tails that swing: Chaos Cloth on the coat skirts (Locke, suspects and cops; walkers keep it off) | Coats move when Locke turns and runs |
 | 1.7 | **Done.** **[code]** Cop AI with cover and flanking: one cop pins you, the rest take cover out to the sides, step out to shoot and back in. Kept as four states in C++ rather than a StateTree asset: same behaviour, no editor-only asset to keep in step | Cops don't run straight at you in the open |
+| 1.8 | **Done.** **[code]** Walkers with somewhere to go: a destination by the shortest way round the pavements, window-shopping, waiting on corners, pairs talking, running and crouching at gunfire or a pointed gun, a stagger when barged | Watch a walker for 30 s: he goes one way, not back and forth (turn-backs 63 → 19 per 30 s across 14 walkers) |
+| 1.9 | **Done.** **[code]** Tailing (the signature mechanic): follow Ashby across the city in chapter 2 without being seen; a wary bar, look-backs, crowds and windscreens as cover | Followed 22 m back, he never notices; 5 m back in the open, he spots you and walks off |
+| 1.10 | **Done.** **[code]** Locke's rooms near Precinct 9: bed (heal and save), case board (evidence per suspect), desk drawer (rounds once a chapter) | The map shows a gold house; the door says "Go into your rooms" |
+| 1.11 | **Done.** **[code]** Find clues by looking: no clue marks on the map; the lens rings only what's in sight within 20 m and names no evidence; clues no longer spin and glow less | Chapter 1 played cold: a clue is found by looking, not by a marker |
 
 ### 2. Characters and clothing
 
@@ -67,7 +71,7 @@ Legend: **[code]** I can do it in the project. **[asset]** needs art, sound or a
 |---|---|---|
 | 2.1 | **[asset][you]** Real faces: MetaHuman Creator (5.3 GB download, Epic sign-in). `Tools/make_metahumans.py` is ready | Every speaking character is a MetaHuman |
 | 2.2 | **[asset][you]** Period clothes: 1930s suits, overcoats, hats, uniforms, from Fab or made in Marvelous Designer / Blender | No mannequin-made outfits left on speaking characters |
-| 2.3 | **[asset]** Eddie: his MetaHuman wears a modern hoodie, cargo trousers and running shoes. Swap for a work shirt, braces and boots | Nothing modern on screen |
+| 2.3 | **Done.** **[code]** Eddie: Kellan's face on the period work jacket instead of Kellan's hoodie, cargo trousers and running shoes | Nothing modern on screen |
 | 2.4 | **[code]** Hands: the gloves are the mannequin's hands. Bare hands with skin for those who don't wear gloves | Not every character in black gloves |
 | 2.5 | **[asset]** Motion capture for interrogations: lean in, slam the table, light a cigarette | Talks aren't two people standing still |
 

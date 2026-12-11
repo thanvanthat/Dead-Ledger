@@ -57,6 +57,7 @@ public:
 	static constexpr int32 MagazineSize = 7;
 	int32 Magazine = MagazineSize;
 	bool IsArmed() const { return bArmed; }
+	bool IsAiming() const { return bAiming; }
 	void SetArmed(bool bNow);
 
 	void ToggleTorch();

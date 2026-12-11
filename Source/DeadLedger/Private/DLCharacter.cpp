@@ -282,6 +282,7 @@ void ADLCharacter::Tick(float DeltaSeconds)
 	float Best = InteractRange;
 	for (TActorIterator<AInteractable> It(GetWorld()); It; ++It)
 	{
+		if (It->IsHidden()) continue; // off on a walk (a tail)
 		const float Dist = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
 		if (Dist < Best) { Best = Dist; Focus = *It; }
 	}

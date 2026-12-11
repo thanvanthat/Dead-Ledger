@@ -13,7 +13,7 @@
 
 class UPointLightComponent;
 
-enum class EDLRoom : uint8 { Home, Office, Shop, Bar, Store, Chapel };
+enum class EDLRoom : uint8 { Home, Office, Shop, Bar, Store, Chapel, Locke }; // Locke: his own rooms, near Precinct 9
 
 UCLASS()
 class DEADLEDGER_API ADLDoorway : public AInteractable
@@ -36,6 +36,7 @@ class DEADLEDGER_API ADLSearchSpot : public AInteractable
 
 public:
 	uint32 Key = 0;  // which room and which spot: searched once, for the whole night
+	uint8 Use = 0;   // in Locke's rooms: 1 the bed, 2 the case board, 3 the desk drawer; 0 a place to search
 	virtual FString GetPrompt() const override;
 	virtual void Interact(ADLCharacter* By, bool bAccuse) override;
 
@@ -52,6 +53,8 @@ public:
 	ADLBuildings();
 	static ADLBuildings* Get(const UObject* WorldContext);
 	static bool IsInside(const UObject* WorldContext);
+	// Where Locke lives: the lodging house nearest Precinct 9. False until the city has been looked over.
+	static bool Home(const UObject* WorldContext, FVector2D& Out);
 
 	void Enter();
 	void Leave();
@@ -68,7 +71,9 @@ public:
 private:
 	void Build();
 	UStaticMeshComponent* Box(const FVector& Min, const FVector& Max, UMaterialInterface* Mat, bool bSolid = true);
-	void Spot(const FVector& At, const TCHAR* What);
+	void Spot(const FVector& At, const TCHAR* What, uint8 Use = 0);
+	void AtHome(ADLSearchSpot* Place);
+	void FindHome();
 
 	UPROPERTY() TObjectPtr<ADLDoorway> Door;   // the street door you're at, or the way back out
 	UPROPERTY() TObjectPtr<AActor> Room;
@@ -85,4 +90,6 @@ private:
 	float NextLook = 0.f;
 	int32 SpotCount = 0;
 	TSet<uint32> Done;
+	FVector2D HomeAt = FVector2D::ZeroVector;
+	bool bHomeFound = false, bHomeLooked = false;
 };
